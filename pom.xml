@@ -30,6 +30,7 @@
 		<module>vendas</module>
 		<module>caixa</module>
 		<module>comissao</module>
+		<module>loja-usuario</module>
 	</modules>
 
 </project>
