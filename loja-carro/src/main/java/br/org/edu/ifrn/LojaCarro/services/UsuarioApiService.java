@@ -1,6 +1,6 @@
-
 package br.org.edu.ifrn.LojaCarro.services;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -9,10 +9,15 @@ public class UsuarioApiService {
 
     private final RestClient restClient;
 
+    @Autowired
     public UsuarioApiService() {
-        this.restClient = RestClient.builder()
+        this(RestClient.builder()
                 .baseUrl("http://localhost:8081")
-                .build();
+                .build());
+    }
+
+    public UsuarioApiService(RestClient restClient) {
+        this.restClient = restClient;
     }
 
     public String buscarNomePorId(Long usuarioId) {
