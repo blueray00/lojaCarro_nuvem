@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { api, CARROS, USUARIOS } from './api';
 import './App.css';
+import Agendamentos from './Agendamentos';
 
 const combustiveis = [
   'GASOLINA', 'ETANOL', 'FLEX', 'DIESEL',
@@ -569,14 +570,17 @@ export default function App() {
               </button>
           )}
 
-          {sessao ? (
+          {sessao && (
+              <button onClick={() => navegar('agendamentos')}>
+                {admin ? 'Agendamentos' : 'Meus agendamentos'}
+              </button>
+          )}
 
+          {sessao ? (
               <button onClick={sair}>
                 Sair
               </button>
-
           ) : (
-
               <>
                 <button onClick={() => navegar('login')}>
                   Entrar
@@ -586,7 +590,6 @@ export default function App() {
                   Cadastrar
                 </button>
               </>
-
           )}
 
         </nav>
@@ -840,6 +843,20 @@ export default function App() {
 
                 <p>{detalhe.descricao}</p>
 
+                {!admin && detalhe.situacao === 'DISPONIVEL' && (
+                    <button
+                        onClick={() => {
+                          if (sessao) {
+                            setPagina('agendar');
+                          } else {
+                            navegar('login');
+                          }
+                        }}
+                    >
+                      Agendar visita
+                    </button>
+                )}
+
                 <button onClick={abrirCatalogo}>
                   Voltar
                 </button>
@@ -1021,6 +1038,20 @@ export default function App() {
 
           )}
 
+          {sessao && (
+              pagina === 'agendamentos' ||
+              (pagina === 'agendar' && detalhe && !admin)
+          ) && (
+
+              <Agendamentos
+                  key={pagina}
+                  token={token}
+                  admin={admin}
+                  carro={pagina === 'agendar' ? detalhe : null}
+                  voltar={abrirCatalogo}
+              />
+
+          )}
         </main>
 
       </div>

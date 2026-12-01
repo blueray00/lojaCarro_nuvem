@@ -2,13 +2,18 @@ package br.org.edu.ifrn.LojaCarro.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import org.springframework.http.HttpMethod;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+
 import org.springframework.security.web.SecurityFilterChain;
+
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -21,45 +26,103 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http) throws Exception {
+            HttpSecurity http
+    ) throws Exception {
 
         http
+
                 .csrf(csrf -> csrf.disable())
+
                 .cors(cors -> cors.configurationSource(
                         corsConfigurationSource()
                 ))
+
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
                                 SessionCreationPolicy.STATELESS
                         )
                 )
+
                 .formLogin(form -> form.disable())
+
                 .httpBasic(basic -> basic.disable())
 
                 .authorizeHttpRequests(auth -> auth
 
-                        .requestMatchers(HttpMethod.OPTIONS, "/**")
-                        .permitAll()
+                        // CORS
 
-                        .requestMatchers("/adm", "/adm/**")
-                        .hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.OPTIONS,
+                                "/**"
+                        ).permitAll()
+
+                        // DISPONIBILIDADE PUBLICA
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/agendamentos/disponibilidade"
+                        ).permitAll()
+
+                        // AGENDAMENTOS DO CLIENTE
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/agendamentos"
+                        ).hasRole("CLIENTE")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/agendamentos/meus"
+                        ).hasRole("CLIENTE")
+
+                        // CANCELAMENTO
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/agendamentos/*/cancelar"
+                        ).hasAnyRole("CLIENTE", "ADMIN")
+
+                        // ADMINISTRACAO DE AGENDAMENTOS
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/agendamentos/admin"
+                        ).hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/agendamentos/*/realizar"
+                        ).hasRole("ADMIN")
+
+                        // ADMINISTRACAO EXISTENTE
+
+                        .requestMatchers(
+                                "/adm",
+                                "/adm/**"
+                        ).hasRole("ADMIN")
+
+                        // CATALOGO PUBLICO
 
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/carro",
                                 "/carro/**"
-                        )
-                        .permitAll()
+                        ).permitAll()
 
-                        .requestMatchers("/carro", "/carro/**")
-                        .hasRole("ADMIN")
+                        // GERENCIAMENTO DE VEICULOS
 
-                        .anyRequest()
-                        .denyAll()
+                        .requestMatchers(
+                                "/carro",
+                                "/carro/**"
+                        ).hasRole("ADMIN")
+
+                        // DEMAIS ENDPOINTS
+
+                        .anyRequest().denyAll()
                 )
 
-                .oauth2ResourceServer(oauth ->
-                        oauth.jwt(jwt ->
+                .oauth2ResourceServer(oauth2 ->
+                        oauth2.jwt(jwt ->
                                 jwt.jwtAuthenticationConverter(
                                         jwtAuthenticationConverter()
                                 )
@@ -72,18 +135,16 @@ public class SecurityConfig {
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
 
-        JwtGrantedAuthoritiesConverter authoritiesConverter =
+        JwtGrantedAuthoritiesConverter authorities =
                 new JwtGrantedAuthoritiesConverter();
 
-        authoritiesConverter.setAuthoritiesClaimName("perfil");
-        authoritiesConverter.setAuthorityPrefix("ROLE_");
+        authorities.setAuthoritiesClaimName("perfil");
+        authorities.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(
-                authoritiesConverter
-        );
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
 
         return converter;
     }
@@ -91,26 +152,39 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
-        CorsConfiguration config = new CorsConfiguration();
+        CorsConfiguration configuration =
+                new CorsConfiguration();
 
-        config.setAllowedOrigins(
+        configuration.setAllowedOrigins(
                 List.of("http://localhost:4200")
         );
 
-        config.setAllowedMethods(
-                List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
+        configuration.setAllowedMethods(
+                List.of(
+                        "GET",
+                        "POST",
+                        "PUT",
+                        "DELETE",
+                        "OPTIONS"
+                )
         );
 
-        config.setAllowedHeaders(
-                List.of("Authorization", "Content-Type")
+        configuration.setAllowedHeaders(
+                List.of(
+                        "Authorization",
+                        "Content-Type"
+                )
         );
 
-        config.setAllowCredentials(false);
+        configuration.setAllowCredentials(false);
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration("/**", config);
+        source.registerCorsConfiguration(
+                "/**",
+                configuration
+        );
 
         return source;
     }
