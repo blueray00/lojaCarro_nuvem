@@ -1,6 +1,9 @@
 package br.org.edu.ifrn.LojaCarro.services;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -21,26 +24,48 @@ public class UsuarioApiService {
     }
 
     public String buscarNomePorId(Long usuarioId) {
+
         UsuarioResponse usuario = buscarUsuarioPorId(usuarioId);
+
         return usuario.getNome();
     }
 
     public boolean usuarioEhGerente(Long usuarioId) {
+
         UsuarioResponse usuario = buscarUsuarioPorId(usuarioId);
 
         return usuario.getCargo() != null
-                && "gerente".equalsIgnoreCase(usuario.getCargo().trim());
+                && "gerente".equalsIgnoreCase(
+                usuario.getCargo().trim()
+        );
     }
 
     private UsuarioResponse buscarUsuarioPorId(Long usuarioId) {
 
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
         UsuarioResponse usuario = restClient.get()
                 .uri("/usuarios/{id}", usuarioId)
+                .headers(headers -> {
+
+                    if (authentication instanceof JwtAuthenticationToken jwt
+                            && jwt.isAuthenticated()) {
+
+                        headers.setBearerAuth(
+                                jwt.getToken().getTokenValue()
+                        );
+                    }
+
+                })
                 .retrieve()
                 .body(UsuarioResponse.class);
 
         if (usuario == null) {
-            throw new RuntimeException("Usuário não encontrado.");
+            throw new RuntimeException(
+                    "Usuario nao encontrado."
+            );
         }
 
         return usuario;

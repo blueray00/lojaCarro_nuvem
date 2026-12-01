@@ -25,6 +25,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
 @ExtendWith(MockitoExtension.class)
 class CarroServiceTest {
 
@@ -41,6 +44,7 @@ class CarroServiceTest {
     private CarroService carroService;
 
     private Carro carro;
+    private MockMultipartFile arquivo;
 
     @BeforeEach
     void configurar() {
@@ -58,7 +62,13 @@ class CarroServiceTest {
         carro.setPreco(new BigDecimal("145900.00"));
         carro.setDescricao("Veiculo em excelente estado.");
         carro.setSituacao(SituacaoVeiculo.DISPONIVEL);
-        carro.setAtivo(true);
+
+        arquivo = new MockMultipartFile(
+                "arquivo",
+                "corolla.png",
+                "image/png",
+                new byte[]{1, 2, 3}
+        );
     }
 
     // ============================
@@ -67,6 +77,9 @@ class CarroServiceTest {
 
     @Test
     void deveCadastrarCarroValido() {
+
+        when(fotografiaService.salvar(arquivo))
+                .thenReturn("fotografia-teste.png");
 
         when(carroRepository.save(any(Carro.class)))
                 .thenAnswer(invocation -> {
@@ -77,15 +90,30 @@ class CarroServiceTest {
                     return salvo;
                 });
 
-        Carro resultado = carroService.save(carro);
+        TransactionSynchronizationManager.initSynchronization();
 
-        assertNotNull(resultado);
-        assertEquals(1L, resultado.getId());
-        assertEquals("Toyota", resultado.getMarca());
-        assertEquals("Corolla", resultado.getModelo());
-        assertTrue(resultado.isAtivo());
+        try {
 
-        verify(carroRepository).save(carro);
+            Carro resultado = carroService.save(carro, arquivo);
+
+            assertNotNull(resultado);
+            assertEquals(1L, resultado.getId());
+            assertEquals("Toyota", resultado.getMarca());
+            assertEquals("Corolla", resultado.getModelo());
+            assertTrue(resultado.isAtivo());
+
+            assertEquals(
+                    "fotografia-teste.png",
+                    resultado.getFotografia()
+            );
+
+            verify(fotografiaService).salvar(arquivo);
+            verify(carroRepository).save(carro);
+
+        } finally {
+
+            TransactionSynchronizationManager.clearSynchronization();
+        }
     }
 
     // ============================
@@ -238,7 +266,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -252,7 +280,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -266,7 +294,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -280,7 +308,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -294,7 +322,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -310,7 +338,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -325,7 +353,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -339,7 +367,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -353,7 +381,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -367,7 +395,7 @@ class CarroServiceTest {
 
         assertThrows(
                 CarroException.class,
-                () -> carroService.save(carro)
+                () -> carroService.save(carro, arquivo)
         );
 
         verify(carroRepository, never())
@@ -412,5 +440,19 @@ class CarroServiceTest {
 
         verify(carroRepository, never())
                 .save(any(Carro.class));
+    }
+
+    @Test
+    void naoDeveCadastrarCarroSemFotografia() {
+
+        assertThrows(
+                CarroException.class,
+                () -> carroService.save(carro, null)
+        );
+
+        verify(carroRepository, never())
+                .save(any(Carro.class));
+
+        verifyNoInteractions(fotografiaService);
     }
 }

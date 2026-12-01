@@ -11,8 +11,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -28,41 +30,76 @@ public class CarroController {
         this.carroService = carroService;
     }
 
+    private boolean ehAdmin(Authentication authentication) {
+
+        return authentication != null
+                && authentication.getAuthorities()
+                .stream()
+                .anyMatch(authority ->
+                        "ROLE_ADMIN".equals(
+                                authority.getAuthority()
+                        )
+                );
+    }
+
+    private boolean podeConsultar(
+            Carro carro,
+            Authentication authentication) {
+
+        return ehAdmin(authentication)
+                || carro.getSituacao() == SituacaoVeiculo.DISPONIVEL;
+    }
+
     // CADASTRAR VEICULO
 
-    @PostMapping({"", "/salvar"})
+    @PostMapping(
+            value = {"", "/salvar"},
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
     public ResponseEntity<Carro> salvarCarro(
-            @RequestBody Carro carro
+            @RequestPart("carro") Carro carro,
+            @RequestPart(value = "arquivo", required = false)
+            MultipartFile arquivo
     ) {
 
-        Carro carroSalvo = carroService.save(carro);
+        Carro carroSalvo = carroService.save(carro, arquivo);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(carroSalvo);
     }
 
-    // LISTAR VEICULOS ATIVOS
+    // LISTAR VEICULOS
 
     @GetMapping({"", "/listarCarros"})
-    public ResponseEntity<List<Carro>> listarCarros() {
+    public ResponseEntity<List<Carro>> listarCarros(
+            Authentication authentication) {
 
-        return ResponseEntity.ok(
-                carroService.findAll()
-        );
+        List<Carro> carros;
+
+        if (ehAdmin(authentication)) {
+            carros = carroService.findAll();
+        } else {
+            carros = carroService.findBySituacao(
+                    SituacaoVeiculo.DISPONIVEL
+            );
+        }
+
+        return ResponseEntity.ok(carros);
     }
 
     // CONSULTAR VEICULO POR ID
 
     @GetMapping("/{id}")
     public ResponseEntity<Carro> pesquisarCarroPorId(
-            @PathVariable Long id
+            @PathVariable Long id,
+            Authentication authentication
     ) {
 
-        Optional<Carro> carro =
-                carroService.findById(id);
+        Optional<Carro> carro = carroService.findById(id);
 
         return carro
+                .filter(c -> podeConsultar(c, authentication))
                 .map(ResponseEntity::ok)
                 .orElseGet(() ->
                         ResponseEntity.notFound().build()
@@ -100,8 +137,15 @@ public class CarroController {
 
     @GetMapping("/situacao/{situacao}")
     public ResponseEntity<List<Carro>> pesquisarPorSituacao(
-            @PathVariable SituacaoVeiculo situacao
+            @PathVariable SituacaoVeiculo situacao,
+            Authentication authentication
     ) {
+
+        if (!ehAdmin(authentication)
+                && situacao != SituacaoVeiculo.DISPONIVEL) {
+
+            return ResponseEntity.ok(List.of());
+        }
 
         return ResponseEntity.ok(
                 carroService.findBySituacao(situacao)
@@ -144,8 +188,21 @@ public class CarroController {
             BigDecimal precoMaximo,
 
             @RequestParam(required = false)
-            SituacaoVeiculo situacao
+            SituacaoVeiculo situacao,
+
+            Authentication authentication
     ) {
+
+        if (!ehAdmin(authentication)) {
+
+            if (situacao != null
+                    && situacao != SituacaoVeiculo.DISPONIVEL) {
+
+                return ResponseEntity.ok(List.of());
+            }
+
+            situacao = SituacaoVeiculo.DISPONIVEL;
+        }
 
         List<Carro> carros = carroService.filtrar(
                 marca,
@@ -164,9 +221,7 @@ public class CarroController {
         return ResponseEntity.ok(carros);
     }
 
-    // ============================
     // ENDPOINT DE TESTE
-    // ============================
 
     @PostMapping(
             value = "/teste",
@@ -189,11 +244,8 @@ public class CarroController {
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
     )
     public ResponseEntity<Carro> salvarFotografia(
-
             @PathVariable Long id,
-
-            @RequestParam("arquivo")
-            MultipartFile arquivo
+            @RequestParam("arquivo") MultipartFile arquivo
     ) {
 
         Carro carro = carroService.salvarFotografia(
@@ -208,8 +260,20 @@ public class CarroController {
 
     @GetMapping("/{id}/fotografia")
     public ResponseEntity<Resource> recuperarFotografia(
-            @PathVariable Long id
+            @PathVariable Long id,
+            Authentication authentication
     ) {
+
+        Optional<Carro> carro = carroService.findById(id);
+
+        if (carro.isEmpty()
+                || !podeConsultar(carro.get(), authentication)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Veiculo nao encontrado."
+            );
+        }
 
         Resource fotografia =
                 carroService.recuperarFotografia(id);

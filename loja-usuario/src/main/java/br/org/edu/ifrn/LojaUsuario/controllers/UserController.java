@@ -1,14 +1,15 @@
 package br.org.edu.ifrn.LojaUsuario.controllers;
 
+import br.org.edu.ifrn.LojaUsuario.dto.AtualizacaoUsuarioRequest;
+import br.org.edu.ifrn.LojaUsuario.dto.UsuarioResponse;
 import br.org.edu.ifrn.LojaUsuario.model.User;
 import br.org.edu.ifrn.LojaUsuario.services.UserService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.net.URI;
 import java.util.List;
 
-@CrossOrigin(origins = "http://localhost:5173")
 @RestController
 @RequestMapping("/usuarios")
 public class UserController {
@@ -19,41 +20,41 @@ public class UserController {
         this.service = service;
     }
 
-    @PostMapping
-    public ResponseEntity<User> criar(@RequestBody User user) {
-
-        User usuarioCriado = service.criar(user);
-
-        URI location = URI.create("/usuarios/" + usuarioCriado.getId());
-
-        return ResponseEntity.created(location).body(usuarioCriado);
-    }
-
     @GetMapping
-    public ResponseEntity<List<User>> listar() {
-        return ResponseEntity.ok(service.listar());
+    public ResponseEntity<List<UsuarioResponse>> listar() {
+
+        List<UsuarioResponse> usuarios = service.listar()
+                .stream()
+                .map(UsuarioResponse::from)
+                .toList();
+
+        return ResponseEntity.ok(usuarios);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User> buscarPorId(@PathVariable Long id) {
+    public ResponseEntity<UsuarioResponse> buscarPorId(
+            @PathVariable Long id) {
 
         return service.buscarPorId(id)
+                .map(UsuarioResponse::from)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> atualizar(
+    public ResponseEntity<UsuarioResponse> atualizar(
             @PathVariable Long id,
-            @RequestBody User user) {
+            @Valid @RequestBody AtualizacaoUsuarioRequest dados) {
 
-        User usuarioAtualizado = service.atualizar(id, user);
+        User usuarioAtualizado = service.atualizar(id, dados);
 
         if (usuarioAtualizado == null) {
             return ResponseEntity.notFound().build();
         }
 
-        return ResponseEntity.ok(usuarioAtualizado);
+        return ResponseEntity.ok(
+                UsuarioResponse.from(usuarioAtualizado)
+        );
     }
 
     @DeleteMapping("/{id}")

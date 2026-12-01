@@ -48,13 +48,33 @@ public class CarroService {
     // ============================
 
     @Transactional
-    public Carro save(Carro carro) {
+    public Carro save(Carro carro, MultipartFile arquivo) {
 
         validarCarro(carro);
 
+        if (arquivo == null || arquivo.isEmpty()) {
+            erroValidacao("A fotografia do veiculo e obrigatoria.");
+        }
+
         carro.setId(null);
         carro.setAtivo(true);
-        carro.setFotografia(null);
+
+        String fotografia = fotografiaService.salvar(arquivo);
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCompletion(int status) {
+
+                        if (status == STATUS_ROLLED_BACK) {
+                            excluirFotografiaComSeguranca(fotografia);
+                        }
+                    }
+                }
+        );
+
+        carro.setFotografia(fotografia);
 
         Carro carroSalvo = carroRepository.save(carro);
 
@@ -68,6 +88,7 @@ public class CarroService {
 
         return carroSalvo;
     }
+
 
     // ============================
     // CONSULTA POR ID

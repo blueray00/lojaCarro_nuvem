@@ -47,10 +47,14 @@ import br.org.edu.ifrn.LojaCarro.services.CarroService;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@WithMockUser(roles = "ADMIN")
 class FotografiaIntegrationTest {
 
     @TempDir
@@ -506,6 +510,7 @@ class FotografiaIntegrationTest {
                 return mockMvc.perform(
                         multipart("/carro/{id}/fotografia", id)
                                 .file(arquivo)
+                                .with(user("admin").roles("ADMIN"))
                 ).andReturn().getResponse().getStatus();
             });
 
@@ -530,6 +535,7 @@ class FotografiaIntegrationTest {
                 return mockMvc.perform(
                         multipart("/carro/{id}/fotografia", id)
                                 .file(arquivo)
+                                .with(user("admin").roles("ADMIN"))
                 ).andReturn().getResponse().getStatus();
             });
 

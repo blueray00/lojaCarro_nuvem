@@ -27,10 +27,24 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Path;
+import java.nio.file.Files;
+
+import org.springframework.security.test.context.support.WithMockUser;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+@WithMockUser(roles = "ADMIN")
 class CarroIntegrationTest {
 
     @Autowired
@@ -48,6 +62,52 @@ class CarroIntegrationTest {
     private Carro corolla;
     private Carro civic;
     private Carro carroInativo;
+
+    @TempDir
+    static Path diretorioTemporario;
+
+    @DynamicPropertySource
+    static void configurarPropriedades(
+            DynamicPropertyRegistry registry
+    ) {
+
+        registry.add(
+                "app.upload.dir",
+                () -> diretorioTemporario.toString()
+        );
+    }
+
+    private MockMultipartFile criarFotografia() throws Exception {
+
+        BufferedImage imagem = new BufferedImage(
+                10,
+                10,
+                BufferedImage.TYPE_INT_RGB
+        );
+
+        ByteArrayOutputStream saida =
+                new ByteArrayOutputStream();
+
+        ImageIO.write(imagem, "png", saida);
+
+        return new MockMultipartFile(
+                "arquivo",
+                "veiculo.png",
+                "image/png",
+                saida.toByteArray()
+        );
+    }
+
+    private MockMultipartFile criarParteCarro(Carro carro)
+            throws Exception {
+
+        return new MockMultipartFile(
+                "carro",
+                "",
+                MediaType.APPLICATION_JSON_VALUE,
+                objectMapper.writeValueAsBytes(carro)
+        );
+    }
 
     @BeforeEach
     void configurar() {
@@ -77,6 +137,7 @@ class CarroIntegrationTest {
 
         carroInativo = carroRepository
                 .saveAndFlush(carroInativo);
+
     }
 
     private Carro criarCarro(
@@ -116,21 +177,30 @@ class CarroIntegrationTest {
                 "35900.00"
         );
 
-        mockMvc.perform(post("/carro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(
-                                objectMapper.writeValueAsString(novo)
-                        ))
+        mockMvc.perform(
+                        multipart("/carro")
+                                .file(criarParteCarro(novo))
+                                .file(criarFotografia())
+                )
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.marca").value("Fiat"))
                 .andExpect(jsonPath("$.modelo").value("Uno"))
-                .andExpect(jsonPath("$.ativo").value(true));
+                .andExpect(jsonPath("$.ativo").value(true))
+                .andExpect(jsonPath("$.fotografia").isNotEmpty());
+
+        Carro salvo = carroRepository
+                .findFirstByModeloIgnoreCaseAndAtivoTrue("Uno")
+                .orElseThrow();
+
+        assertNotNull(salvo.getFotografia());
 
         assertTrue(
-                carroRepository
-                        .findFirstByModeloIgnoreCaseAndAtivoTrue("Uno")
-                        .isPresent()
+                Files.exists(
+                        diretorioTemporario.resolve(
+                                salvo.getFotografia()
+                        )
+                )
         );
     }
 
@@ -143,11 +213,11 @@ class CarroIntegrationTest {
                 "35900.00"
         );
 
-        mockMvc.perform(post("/carro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(
-                                objectMapper.writeValueAsString(novo)
-                        ))
+        mockMvc.perform(
+                        multipart("/carro")
+                                .file(criarParteCarro(novo))
+                                .file(criarFotografia())
+                )
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erro").exists());
 
@@ -164,11 +234,11 @@ class CarroIntegrationTest {
                 "-1000.00"
         );
 
-        mockMvc.perform(post("/carro")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(
-                                objectMapper.writeValueAsString(novo)
-                        ))
+        mockMvc.perform(
+                        multipart("/carro")
+                                .file(criarParteCarro(novo))
+                                .file(criarFotografia())
+                )
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.erro").exists());
 
@@ -398,5 +468,24 @@ class CarroIntegrationTest {
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
+    }
+    @Test
+    void naoDeveCadastrarCarroSemFotografia()
+            throws Exception {
+
+        Carro novo = criarCarro(
+                "Fiat",
+                "Uno",
+                "35900.00"
+        );
+
+        mockMvc.perform(
+                        multipart("/carro")
+                                .file(criarParteCarro(novo))
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erro").exists());
+
+        assertEquals(3L, carroRepository.count());
     }
 }
