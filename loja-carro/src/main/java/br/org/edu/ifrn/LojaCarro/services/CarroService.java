@@ -712,7 +712,7 @@ public class CarroService {
 
         validarId(id);
 
-        Carro carro = localizarCarroPorIdParaAlteracao(id);
+        Carro carro = localizarCarroPorId(id);
 
         String nomeArquivo = carro.getFotografia();
 
