@@ -2,138 +2,116 @@ package br.org.edu.ifrn.LojaCarro.services;
 
 import br.org.edu.ifrn.LojaCarro.CarroException;
 import br.org.edu.ifrn.LojaCarro.model.Carro;
+import br.org.edu.ifrn.LojaCarro.model.enums.SituacaoVeiculo;
 import br.org.edu.ifrn.LojaCarro.repository.CarroRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
+import br.org.edu.ifrn.LojaCarro.model.enums.Combustivel;
+import br.org.edu.ifrn.LojaCarro.model.enums.Transmissao;
+import br.org.edu.ifrn.LojaCarro.repository.specification.CarroSpecification;
+
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import br.org.edu.ifrn.LojaCarro.exception.VeiculoNaoEncontradoException;
+
 @Service
 public class CarroService {
 
-    @Autowired
-    public CarroRepository carroRepository;
+    private final CarroRepository carroRepository;
+    private final LogService logService;
+    private final FotografiaService fotografiaService;
 
-    @Autowired
-    private LogService logService;
+    public CarroService(
+            CarroRepository carroRepository,
+            LogService logService,
+            FotografiaService fotografiaService
+    ) {
+        this.carroRepository = carroRepository;
+        this.logService = logService;
+        this.fotografiaService = fotografiaService;
+    }
 
-    public Carro save(Carro c) {
+    // ============================
+    // CADASTRO
+    // ============================
 
-        validarModelo(c.getModelo());
-        validarPreco(c.getPreco());
+    @Transactional
+    public Carro save(Carro carro) {
 
-        Carro carroSalvo = carroRepository.save(c);
+        validarCarro(carro);
+
+        carro.setId(null);
+        carro.setAtivo(true);
+        carro.setFotografia(null);
+
+        Carro carroSalvo = carroRepository.save(carro);
 
         logService.info(
                 "CADASTRO",
                 "CARRO",
                 carroSalvo.getId(),
                 "SUCESSO",
-                "MODELO: " + carroSalvo.getModelo()
-                        + " | ANO: " + carroSalvo.getAno()
-                        + " | PRECO: " + carroSalvo.getPreco()
+                resumo(carroSalvo)
         );
 
         return carroSalvo;
     }
 
-    public void deleteById(Long id) {
-
-        if (id <= 0) {
-
-            logService.error(
-                    "EXCLUSAO",
-                    "CARRO",
-                    id,
-                    "ERRO",
-                    "ID INVALIDO"
-            );
-
-            throw new CarroException(
-                    "O ID do carro não pode ser negativo. ID fornecido: " + id
-            );
-        }
-
-        Optional<Carro> carro = carroRepository.findById(id);
-
-        if (carro.isEmpty()) {
-
-            logService.warn(
-                    "EXCLUSAO",
-                    "CARRO",
-                    id,
-                    "ERRO",
-                    "CARRO NAO ENCONTRADO"
-            );
-
-            return;
-        }
-
-        Carro carroExcluido = carro.get();
-
-        carroRepository.deleteById(id);
-
-        logService.info(
-                "EXCLUSAO",
-                "CARRO",
-                carroExcluido.getId(),
-                "SUCESSO",
-                "MODELO: " + carroExcluido.getModelo()
-                        + " | ANO: " + carroExcluido.getAno()
-                        + " | PRECO: " + carroExcluido.getPreco()
-        );
-    }
+    // ============================
+    // CONSULTA POR ID
+    // ============================
 
     public Optional<Carro> findById(Long id) {
 
-        if (id <= 0) {
+        validarId(id);
 
-            logService.error(
-                    "CONSULTA",
-                    "CARRO",
-                    id,
-                    "ERRO",
-                    "ID INVALIDO"
-            );
+        Optional<Carro> carro =
+                carroRepository.findByIdAndAtivoTrue(id);
 
-            throw new CarroException(
-                    "O ID do carro não pode ser negativo. ID fornecido: " + id
-            );
-        }
-
-        Optional<Carro> carro = carroRepository.findById(id);
-
-        if (carro.isEmpty()) {
-
-            logService.warn(
-                    "CONSULTA",
-                    "CARRO",
-                    id,
-                    "ERRO",
-                    "CARRO NAO ENCONTRADO"
-            );
-
-        } else {
+        if (carro.isPresent()) {
 
             logService.info(
                     "CONSULTA",
                     "CARRO",
-                    carro.get().getId(),
+                    id,
                     "SUCESSO",
-                    "MODELO: " + carro.get().getModelo()
-                            + " | ANO: " + carro.get().getAno()
-                            + " | PRECO: " + carro.get().getPreco()
+                    resumo(carro.get())
+            );
+
+        } else {
+
+            logService.warn(
+                    "CONSULTA",
+                    "CARRO",
+                    id,
+                    "ERRO",
+                    "CARRO NAO ENCONTRADO"
             );
         }
 
         return carro;
     }
 
+    // ============================
+    // LISTAGEM
+    // ============================
+
     public List<Carro> findAll() {
 
-        List<Carro> carros = carroRepository.findAll();
+        List<Carro> carros =
+                carroRepository.findAllByAtivoTrue();
 
         logService.info(
                 "LISTAGEM",
@@ -146,61 +124,265 @@ public class CarroService {
         return carros;
     }
 
+    // ============================
+    // CONSULTA POR MODELO
+    // ============================
+
     public Optional<Carro> findByModelo(String modelo) {
 
         validarModelo(modelo);
 
         Optional<Carro> carro =
-                carroRepository.findFirstByModelo(modelo);
+                carroRepository
+                        .findFirstByModeloIgnoreCaseAndAtivoTrue(
+                                modelo.trim()
+                        );
 
-        if (carro.isEmpty()) {
-
-            logService.warn(
-                    "CONSULTA",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "CARRO NAO ENCONTRADO | MODELO: " + modelo
-            );
-
-        } else {
+        if (carro.isPresent()) {
 
             logService.info(
                     "CONSULTA",
                     "CARRO",
                     carro.get().getId(),
                     "SUCESSO",
-                    "MODELO: " + carro.get().getModelo()
-                            + " | ANO: " + carro.get().getAno()
-                            + " | PRECO: " + carro.get().getPreco()
+                    resumo(carro.get())
+            );
+
+        } else {
+
+            logService.warn(
+                    "CONSULTA",
+                    "CARRO",
+                    null,
+                    "ERRO",
+                    "CARRO NAO ENCONTRADO | MODELO: "
+                            + modelo
             );
         }
 
         return carro;
     }
 
-    public Carro saveFromLegacy(String modelo, double preco) {
+    // ============================
+    // CONSULTA POR SITUACAO
+    // ============================
 
-        Carro carro = new Carro(
-                modelo,
-                LocalDate.now().getYear(),
-                preco
-        );
+    public List<Carro> findBySituacao(
+            SituacaoVeiculo situacao
+    ) {
 
-        return save(carro);
+        return carroRepository
+                .findAllBySituacaoAndAtivoTrue(situacao);
     }
 
-    public Carro updateByModelo(String modelo, double preco) {
+
+    // ============================
+    // FILTROS DINAMICOS
+    // ============================
+
+    @Transactional(readOnly = true)
+    public List<Carro> filtrar(
+            String marca,
+            String modelo,
+            Integer anoFabricacao,
+            Integer anoModelo,
+            String cor,
+            Integer quilometragemMaxima,
+            Combustivel combustivel,
+            Transmissao transmissao,
+            BigDecimal precoMinimo,
+            BigDecimal precoMaximo,
+            SituacaoVeiculo situacao
+    ) {
+
+        if (precoMinimo != null
+                && precoMinimo.signum() < 0) {
+
+            erroValidacao(
+                    "O preco minimo nao pode ser negativo."
+            );
+        }
+
+        if (precoMaximo != null
+                && precoMaximo.signum() < 0) {
+
+            erroValidacao(
+                    "O preco maximo nao pode ser negativo."
+            );
+        }
+
+        if (precoMinimo != null
+                && precoMaximo != null
+                && precoMinimo.compareTo(precoMaximo) > 0) {
+
+            erroValidacao(
+                    "O preco minimo nao pode ser maior "
+                            + "que o preco maximo."
+            );
+        }
+
+        if (quilometragemMaxima != null
+                && quilometragemMaxima < 0) {
+
+            erroValidacao(
+                    "A quilometragem maxima nao pode "
+                            + "ser negativa."
+            );
+        }
+
+        int anoAtual = LocalDate.now().getYear();
+
+        if (anoFabricacao != null
+                && (anoFabricacao < 1886
+                || anoFabricacao > anoAtual)) {
+
+            erroValidacao(
+                    "Ano de fabricacao invalido."
+            );
+        }
+
+        if (anoModelo != null
+                && (anoModelo < 1886
+                || anoModelo > anoAtual + 1)) {
+
+            erroValidacao(
+                    "Ano do modelo invalido."
+            );
+        }
+
+        List<Carro> carros = carroRepository.findAll(
+                CarroSpecification.filtrar(
+                        marca,
+                        modelo,
+                        anoFabricacao,
+                        anoModelo,
+                        cor,
+                        quilometragemMaxima,
+                        combustivel,
+                        transmissao,
+                        precoMinimo,
+                        precoMaximo,
+                        situacao
+                )
+        );
+
+        logService.info(
+                "FILTRAGEM",
+                "CARROS",
+                null,
+                "SUCESSO",
+                "QUANTIDADE: " + carros.size()
+        );
+
+        return carros;
+    }
+
+    // ============================
+    // ATUALIZACAO
+    // ============================
+
+    @Transactional
+    public Carro update(Carro dados) {
+
+        validarId(dados.getId());
+
+        Carro carro = localizarCarroPorIdParaAlteracao(dados.getId());
+
+        validarCarro(dados);
+
+        String dadosAnteriores = resumo(carro);
+
+        carro.setMarca(dados.getMarca());
+        carro.setModelo(dados.getModelo());
+        carro.setAnoFabricacao(dados.getAnoFabricacao());
+        carro.setAnoModelo(dados.getAnoModelo());
+        carro.setCor(dados.getCor());
+        carro.setQuilometragem(dados.getQuilometragem());
+        carro.setCombustivel(dados.getCombustivel());
+        carro.setTransmissao(dados.getTransmissao());
+        carro.setPreco(dados.getPreco());
+        carro.setDescricao(dados.getDescricao());
+        carro.setSituacao(dados.getSituacao());
+
+        Carro carroAtualizado =
+                carroRepository.save(carro);
+
+        logService.info(
+                "ATUALIZACAO",
+                "CARRO",
+                carroAtualizado.getId(),
+                "SUCESSO",
+                "ANTES: " + dadosAnteriores
+                        + " | DEPOIS: "
+                        + resumo(carroAtualizado)
+        );
+
+        return carroAtualizado;
+    }
+
+    // ============================
+    // EXCLUSAO LOGICA
+    // ============================
+
+    @Transactional
+    public void deleteById(Long id) {
+
+        validarId(id);
+
+        Carro carro = localizarCarroPorIdParaAlteracao(id);
+
+        carro.setAtivo(false);
+
+        carroRepository.save(carro);
+
+        logService.info(
+                "EXCLUSAO",
+                "CARRO",
+                id,
+                "SUCESSO",
+                "EXCLUSAO LOGICA | " + resumo(carro)
+        );
+    }
+
+    // ============================
+    // METODOS LEGADOS
+    // ============================
+
+    public Carro saveFromLegacy(
+            String modelo,
+            double preco
+    ) {
+
+        throw new CarroException(
+                "Cadastro simplificado desativado. "
+                        + "Informe todos os dados obrigatorios "
+                        + "do veiculo."
+        );
+    }
+
+    @Transactional
+    public Carro updateByModelo(
+            String modelo,
+            double preco
+    ) {
 
         Carro carro = localizarCarroPorModelo(modelo);
 
-        validarPreco(preco);
+        if (!Double.isFinite(preco)) {
+            throw new CarroException("Preco invalido.");
+        }
 
-        double precoAnterior = carro.getPreco();
+        BigDecimal novoPreco =
+                BigDecimal.valueOf(preco);
 
-        carro.setPreco(preco);
+        validarPreco(novoPreco);
 
-        Carro carroAtualizado = carroRepository.save(carro);
+        BigDecimal precoAnterior = carro.getPreco();
+
+        carro.setPreco(novoPreco);
+
+        Carro carroAtualizado =
+                carroRepository.save(carro);
 
         logService.info(
                 "ATUALIZACAO",
@@ -208,173 +390,327 @@ public class CarroService {
                 carroAtualizado.getId(),
                 "SUCESSO",
                 "MODELO: " + carroAtualizado.getModelo()
-                        + " | PRECO ANTERIOR: " + precoAnterior
-                        + " | PRECO NOVO: " + carroAtualizado.getPreco()
-                        + " | ANO: " + carroAtualizado.getAno()
+                        + " | PRECO ANTERIOR: "
+                        + precoAnterior
+                        + " | PRECO NOVO: "
+                        + novoPreco
         );
 
         return carroAtualizado;
     }
 
+    @Transactional
     public Carro deleteByModelo(String modelo) {
 
         Carro carro = localizarCarroPorModelo(modelo);
 
-        carroRepository.delete(carro);
-
-        logService.info(
-                "EXCLUSAO",
-                "CARRO",
-                carro.getId(),
-                "SUCESSO",
-                "MODELO: " + carro.getModelo()
-                        + " | ANO: " + carro.getAno()
-                        + " | PRECO: " + carro.getPreco()
-        );
+        deleteById(carro.getId());
 
         return carro;
     }
 
-    public Carro update(Carro c) {
+    // ============================
+    // METODOS AUXILIARES
+    // ============================
 
-        if (c.getId() == null) {
+    private Carro localizarCarroPorId(Long id) {
 
-            logService.error(
-                    "ATUALIZACAO",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "ID NAO INFORMADO"
-            );
-
-            throw new CarroException(
-                    "O ID do carro para atualização não pode ser nulo."
-            );
-        }
-
-        if (!carroRepository.existsById(c.getId())) {
-
-            logService.warn(
-                    "ATUALIZACAO",
-                    "CARRO",
-                    c.getId(),
-                    "ERRO",
-                    "CARRO NAO ENCONTRADO"
-            );
-
-            throw new CarroException(
-                    "Carro com ID " + c.getId()
-                            + " não encontrado para atualização."
-            );
-        }
-
-        validarModelo(c.getModelo());
-        validarPreco(c.getPreco());
-
-        Optional<Carro> carroAnterior =
-                carroRepository.findById(c.getId());
-
-        String modeloAnterior = carroAnterior
-                .map(Carro::getModelo)
-                .orElse("NAO INFORMADO");
-
-        Double precoAnterior = carroAnterior
-                .map(Carro::getPreco)
-                .orElse(null);
-
-        Carro carroAtualizado = carroRepository.save(c);
-
-        logService.info(
-                "ATUALIZACAO",
-                "CARRO",
-                carroAtualizado.getId(),
-                "SUCESSO",
-                "MODELO ANTERIOR: " + modeloAnterior
-                        + " | MODELO NOVO: " + carroAtualizado.getModelo()
-                        + " | PRECO ANTERIOR: " + precoAnterior
-                        + " | PRECO NOVO: " + carroAtualizado.getPreco()
-                        + " | ANO: " + carroAtualizado.getAno()
-        );
-
-        return carroAtualizado;
+        return carroRepository.findByIdAndAtivoTrue(id)
+                .orElseThrow(() ->
+                        new VeiculoNaoEncontradoException(
+                                "Veiculo nao encontrado com ID: " + id
+                        )
+                );
     }
 
-    private void validarModelo(String modelo) {
+    private Carro localizarCarroPorIdParaAlteracao(Long id) {
 
-        if (modelo == null || modelo.trim().isEmpty()) {
-
-            logService.error(
-                    "VALIDACAO",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "MODELO VAZIO"
-            );
-
-            throw new CarroException(
-                    "O modelo do carro não pode estar vazio."
-            );
-        }
-
-        if (modelo.length() >= 5) {
-
-            logService.error(
-                    "VALIDACAO",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "MODELO INVALIDO | TAMANHO: " + modelo.length()
-            );
-
-            throw new CarroException(
-                    "O modelo do carro deve ter menos de 5 caracteres. "
-                            + "Tamanho atual: " + modelo.length()
-            );
-        }
-    }
-
-    private void validarPreco(double preco) {
-
-        if (preco < 0) {
-
-            logService.error(
-                    "VALIDACAO",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "PRECO INVALIDO | VALOR: " + preco
-            );
-
-            throw new CarroException(
-                    "O preço do carro não pode ser negativo. "
-                            + "Valor fornecido: " + preco
-            );
-        }
+        return carroRepository
+                .findByIdAndAtivoTrueForUpdate(id)
+                .orElseThrow(() ->
+                        new VeiculoNaoEncontradoException(
+                                "Veiculo nao encontrado com ID: " + id
+                        )
+                );
     }
 
     private Carro localizarCarroPorModelo(String modelo) {
 
-        validarModelo(modelo);
+        return carroRepository
+                .findFirstByModeloIgnoreCaseAndAtivoTrue(modelo)
+                .orElseThrow(() ->
+                        new VeiculoNaoEncontradoException(
+                                "Veiculo nao encontrado com modelo: " + modelo
+                        )
+                );
+    }
 
-        Optional<Carro> carro =
-                carroRepository.findFirstByModelo(modelo);
+    // ============================
+    // VALIDACOES
+    // ============================
 
-        if (carro.isEmpty()) {
+    private void validarId(Long id) {
 
-            logService.warn(
-                    "CONSULTA",
-                    "CARRO",
-                    null,
-                    "ERRO",
-                    "CARRO NAO ENCONTRADO | MODELO: " + modelo
+        if (id == null || id <= 0) {
+            erroValidacao("ID do carro invalido.");
+        }
+    }
+
+    private void validarModelo(String modelo) {
+
+        validarTexto(modelo, "Modelo", 100);
+    }
+
+    private void validarPreco(BigDecimal preco) {
+
+        if (preco == null
+                || preco.compareTo(BigDecimal.ZERO) <= 0) {
+
+            erroValidacao(
+                    "O preco deve ser maior que zero."
             );
         }
 
-        return carro.orElseThrow(
-                () -> new CarroException(
-                        "Carro com modelo " + modelo
-                                + " não encontrado."
-                )
+        if (preco.compareTo(
+                new BigDecimal("9999999999.99")) > 0
+                || preco.stripTrailingZeros().scale() > 2) {
+
+            erroValidacao(
+                    "Preco fora do limite permitido "
+                            + "ou com mais de duas casas decimais."
+            );
+        }
+    }
+
+    private void validarCarro(Carro carro) {
+
+        validarTexto(carro.getMarca(), "Marca", 100);
+
+        validarModelo(carro.getModelo());
+
+        validarTexto(carro.getCor(), "Cor", 50);
+
+        validarTexto(
+                carro.getDescricao(),
+                "Descricao",
+                2000
+        );
+
+        validarPreco(carro.getPreco());
+
+        int anoAtual = LocalDate.now().getYear();
+
+        if (carro.getAnoFabricacao() == null
+                || carro.getAnoFabricacao() < 1886
+                || carro.getAnoFabricacao() > anoAtual) {
+
+            erroValidacao(
+                    "Ano de fabricacao invalido."
+            );
+        }
+
+        if (carro.getAnoModelo() == null
+                || carro.getAnoModelo()
+                < carro.getAnoFabricacao()
+                || carro.getAnoModelo() > anoAtual + 1) {
+
+            erroValidacao(
+                    "Ano do modelo invalido."
+            );
+        }
+
+        if (carro.getQuilometragem() == null
+                || carro.getQuilometragem() < 0) {
+
+            erroValidacao(
+                    "Quilometragem invalida."
+            );
+        }
+
+        if (carro.getCombustivel() == null) {
+
+            erroValidacao(
+                    "Informe o tipo de combustivel."
+            );
+        }
+
+        if (carro.getTransmissao() == null) {
+
+            erroValidacao(
+                    "Informe o tipo de transmissao."
+            );
+        }
+
+        if (carro.getSituacao() == null) {
+
+            erroValidacao(
+                    "Informe a situacao do veiculo."
+            );
+        }
+    }
+
+    private void validarTexto(
+            String valor,
+            String campo,
+            int tamanhoMaximo
+    ) {
+
+        if (valor == null || valor.isBlank()) {
+
+            erroValidacao(
+                    campo + " nao pode estar vazio."
+            );
+        }
+
+        if (valor.length() > tamanhoMaximo) {
+
+            erroValidacao(
+                    campo + " deve ter no maximo "
+                            + tamanhoMaximo
+                            + " caracteres."
+            );
+        }
+    }
+
+    private void erroValidacao(String mensagem) {
+
+        logService.error(
+                "VALIDACAO",
+                "CARRO",
+                null,
+                "ERRO",
+                mensagem
+        );
+
+        throw new CarroException(mensagem);
+    }
+
+    // ============================
+    // RESUMO PARA LOGS
+    // ============================
+
+    private String resumo(Carro carro) {
+
+        return "MARCA: " + carro.getMarca()
+                + " | MODELO: " + carro.getModelo()
+                + " | ANO FABRICACAO: "
+                + carro.getAnoFabricacao()
+                + " | ANO MODELO: "
+                + carro.getAnoModelo()
+                + " | PRECO: " + carro.getPreco()
+                + " | SITUACAO: " + carro.getSituacao()
+                + " | ATIVO: " + carro.isAtivo();
+    }
+
+
+    // ============================
+    // UPLOAD DE FOTOGRAFIA
+    // ============================
+
+    @Transactional
+    public Carro salvarFotografia(
+            Long id,
+            MultipartFile arquivo
+    ) {
+
+        validarId(id);
+
+        Carro carro = localizarCarroPorIdParaAlteracao(id);
+
+        String fotografiaAnterior = carro.getFotografia();
+
+        String novaFotografia = fotografiaService.salvar(arquivo);
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCompletion(int status) {
+
+                        if (status == STATUS_COMMITTED) {
+
+                            // Remove a fotografia anterior
+                            // somente apos confirmar a transacao.
+                            excluirFotografiaComSeguranca(
+                                    fotografiaAnterior
+                            );
+
+                        } else if (status == STATUS_ROLLED_BACK) {
+
+                            // Remove o novo arquivo caso
+                            // a transacao seja desfeita.
+                            excluirFotografiaComSeguranca(
+                                    novaFotografia
+                            );
+                        }
+                    }
+                }
+        );
+
+        carro.setFotografia(novaFotografia);
+
+        Carro atualizado = carroRepository.save(carro);
+
+        logService.info(
+                "UPLOAD_FOTOGRAFIA",
+                "CARRO",
+                id,
+                "SUCESSO",
+                "Fotografia associada: " + novaFotografia
+        );
+
+        return atualizado;
+    }
+
+    private void excluirFotografiaComSeguranca(
+            String nomeArquivo
+    ) {
+
+        try {
+            fotografiaService.excluir(nomeArquivo);
+
+        } catch (RuntimeException e) {
+
+            org.slf4j.LoggerFactory
+                    .getLogger(CarroService.class)
+                    .warn(
+                            "Nao foi possivel excluir a fotografia: {}",
+                            nomeArquivo,
+                            e
+                    );
+        }
+    }
+
+
+    // ============================
+    // RECUPERAR FOTOGRAFIA
+    // ============================
+
+    @Transactional(readOnly = true)
+    public Resource recuperarFotografia(Long id) {
+
+        validarId(id);
+
+        Carro carro = localizarCarroPorIdParaAlteracao(id);
+
+        String nomeArquivo = carro.getFotografia();
+
+        if (nomeArquivo == null || nomeArquivo.isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Este veiculo nao possui fotografia."
+            );
+        }
+
+        return fotografiaService.recuperar(nomeArquivo);
+    }
+
+    public String identificarContentTypeFotografia(
+            String nomeArquivo
+    ) {
+        return fotografiaService.identificarContentType(
+                nomeArquivo
         );
     }
 }

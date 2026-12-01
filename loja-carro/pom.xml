@@ -60,6 +60,12 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- Suporte a leitura de imagens WebP -->
+        <dependency>
+            <groupId>com.twelvemonkeys.imageio</groupId>
+            <artifactId>imageio-webp</artifactId>
+            <version>3.12.0</version>
+        </dependency>
     </dependencies>
 
     <build>

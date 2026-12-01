@@ -34,3 +34,9 @@ build/
 
 # Banco H2 local
 data/
+
+# Fotografias enviadas pelos usuarios
+/IMG/
+
+# Arquivos locais de coleta e diagnostico
+/coleta-adm-completa.txt
