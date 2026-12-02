@@ -1,1 +1,508 @@
-header{background:#1f2937;color:white;padding:20px 5%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header h1{margin:0}nav{display:flex;gap:8px;flex-wrap:wrap;background:white;padding:12px 5%;border-bottom:1px solid #ddd}button{background:#2563eb;color:white;border:0;border-radius:5px;padding:10px 15px}button:hover{background:#1d4ed8}main{max-width:1100px;margin:24px auto;padding:0 16px}section,article,form.filtros{background:white;padding:20px;border-radius:8px;border:1px solid #ddd}section{max-width:650px;margin:auto}form{display:grid;gap:12px}label{display:grid;gap:5px;font-size:14px}input,select{width:100%;min-width:0;padding:10px;border:1px solid #bbb;border-radius:4px;background:white;color:#222}.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:18px}.foto{width:100%;height:190px;object-fit:contain;background:#eee;border-radius:5px}.placeholder{display:grid;place-items:center;color:#666}.filtros{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end}.erro,.aviso{padding:12px;border-radius:5px}.erro{background:#fee2e2;color:#991b1b}.aviso{background:#dcfce7;color:#166534}.perigo{background:#b91c1c}h2,h3{margin-top:12px}
+/* Loja Carro — estilos da aplicação */
+
+
+/* Estrutura geral */
+
+.app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+
+/* Cabeçalho e navegação */
+
+header {
+    background: #10243d;
+    color: white;
+    padding: 22px max(5%,calc((100% - 1240px)/2));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+header h1 {
+    font-size: 23px;
+    letter-spacing: -1px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+
+header>span {
+    color: #c0cfe1;
+    font-size: 13px;
+}
+
+.brand-mark {
+    display: inline-grid;
+    place-items: center;
+    background: #347cf0;
+    border-radius: 9px;
+    width: 42px;
+    height: 42px;
+    margin-right: 12px;
+    font-size: 17px;
+    letter-spacing: -1px;
+}
+
+.brand-accent {
+    color: #83b5ff;
+}
+
+nav {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: white;
+    padding: 12px max(5%,calc((100% - 1240px)/2));
+    border-bottom: 1px solid #dce3ec;
+}
+
+
+/* Botões */
+
+button {
+    background: #2465d9;
+    color: white;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 11px 18px;
+    font-weight: 650;
+    font-size: 14px;
+}
+
+button:hover {
+    background: #174eae;
+}
+
+nav button {
+    background: transparent;
+    color: #33465e;
+}
+
+nav button:hover {
+    background: #eaf1ff;
+    color: #174eae;
+}
+
+nav button:last-child {
+    background: #2465d9;
+    color: white;
+}
+
+
+/* Conteúdo e tipografia */
+
+main {
+    width: 100%;
+    max-width: 1280px;
+    margin: 36px auto 60px;
+    padding: 0 24px;
+    flex: 1;
+}
+
+section,article,form.filtros {
+    background: white;
+    padding: 26px;
+    border-radius: 16px;
+    border: 1px solid #dce3ec;
+}
+
+section {
+    max-width: 760px;
+    margin: auto;
+}
+
+h2 {
+    font-size: clamp(25px,3vw,36px);
+    letter-spacing: -1px;
+    line-height: 1.15;
+    margin-bottom: 12px;
+}
+
+h3 {
+    font-size: 19px;
+    letter-spacing: -.4px;
+}
+
+p {
+    color: #53647a;
+}
+
+
+/* Formulários */
+
+form {
+    display: grid;
+    gap: 18px;
+    margin-top: 20px;
+}
+
+label {
+    display: grid;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    color: #34465d;
+}
+
+input,select {
+    width: 100%;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #ccd6e3;
+    border-radius: 8px;
+    background: #fff;
+    color: #172b43;
+    min-height: 44px;
+}
+
+
+/* Banner principal */
+
+.hero {
+    max-width: none;
+    min-height: 460px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    background: linear-gradient(90deg,rgba(8,22,39,.95) 0%,rgba(8,22,39,.75) 40%,rgba(8,22,39,.20) 100%),url("/concessionaria.jpeg") center / cover no-repeat;
+    background-color: #10243d;
+    color: white;
+    border: 0;
+    padding: clamp(30px,6vw,80px);
+    position: relative;
+}
+
+.hero-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 600px;
+}
+
+.hero h2 {
+    color: #fff;
+    font-size: clamp(32px,4.5vw,58px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -2px;
+    margin: 20px 0;
+}
+
+.hero p {
+    color: #e2e8f0;
+    max-width: 460px;
+    font-size: 17px;
+    line-height: 1.7;
+    margin-bottom: 26px;
+}
+
+.hero button {
+    padding: 15px 26px;
+    background: #2563eb;
+    transition: background .2s,transform .2s;
+}
+
+.hero button:hover {
+    background: #1d4ed8;
+    transform: translateY(-2px);
+}
+
+
+/* Identidade e benefícios */
+
+.eyebrow {
+    font-size: 11px;
+    letter-spacing: .15em;
+    font-weight: 800;
+    color: #2465d9;
+}
+
+.hero .eyebrow {
+    color: #8cbaff;
+}
+
+.benefits,.metrics {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.benefits article span {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+    color: #2465d9;
+}
+
+.benefits h3 {
+    margin: 14px 0 8px;
+}
+
+
+/* Catálogo de veículos */
+
+.page-heading {
+    margin-bottom: 24px;
+}
+
+.page-heading h2 {
+    margin: 10px 0;
+}
+
+.grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fill,minmax(265px,1fr));
+    gap: 22px;
+    margin-top: 24px;
+}
+
+.vehicle-card {
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 5px 16px #14243a08;
+}
+
+.card-body {
+    padding: 20px;
+    display: grid;
+    gap: 12px;
+}
+
+.card-body strong {
+    font-size: 25px;
+    color: #174eae;
+    letter-spacing: -.7px;
+}
+
+.card-body p {
+    font-size: 13px;
+}
+
+.stock-status {
+    justify-self: start;
+    background: #e7f5ed;
+    color: #17623e;
+    padding: 5px 9px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.foto {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16/10;
+    height: auto;
+    object-fit: contain;
+    background: #e8edf3;
+    border-radius: 10px;
+}
+
+.vehicle-card>.foto {
+    border-radius: 0;
+}
+
+.vehicle-card > img.foto {
+    object-fit: cover;
+}
+
+.placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: #52667e;
+    font-size: 12px;
+    background: linear-gradient(135deg,#e9eef5,#d9e4ef);
+}
+
+.placeholder img {
+    width: 62%;
+    max-width: 240px;
+}
+
+
+/* Filtros e mensagens */
+
+.filtros {
+    grid-template-columns: repeat(auto-fit,minmax(130px,1fr));
+    align-items: end;
+}
+
+.erro,.aviso {
+    padding: 15px;
+    border-radius: 9px;
+    margin-bottom: 16px;
+}
+
+.erro {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.aviso {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.perigo {
+    background: #fff;
+    color: #a72535;
+    border-color: #e9b8bf;
+}
+
+.perigo:hover {
+    background: #fce8eb;
+}
+
+
+/* Painel administrativo */
+
+.metrics {
+    grid-template-columns: repeat(4,1fr);
+}
+
+.metrics>div {
+    background: white;
+    border: 1px solid #dce3ec;
+    border-radius: 12px;
+    padding: 20px;
+    display: grid;
+    gap: 10px;
+}
+
+.metrics span {
+    color: #53647a;
+    font-size: 13px;
+}
+
+.metrics strong {
+    font-size: 32px;
+}
+
+
+/* Páginas internas */
+
+.page-login section,.page-cadastro section {
+    max-width: 460px;
+    padding: 36px;
+}
+
+.page-form section {
+    max-width: 920px;
+}
+
+.page-form form {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+}
+
+.page-detalhe section {
+    max-width: 900px;
+    display: grid;
+    gap: 16px;
+}
+
+.page-detalhe .foto {
+    max-height: 440px;
+}
+
+.page-detalhe h3 {
+    color: #2465d9;
+    font-size: 28px;
+}
+
+
+/* Agendamentos */
+
+.agenda {
+    max-width: 1100px !important;
+}
+
+.agenda-card {
+    background: #f9fbfe !important;
+    border-color: #dce3ec !important;
+}
+
+.agenda-veiculo {
+    background: #f0f5fc;
+    border-color: #dce3ec !important;
+}
+
+
+/* Rodapé */
+
+footer {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #10243d;
+    color: #c4d5e9;
+    padding: 24px max(5%,calc((100% - 1240px)/2));
+    font-size: 13px;
+}
+
+footer strong {
+    color: white;
+    letter-spacing: .1em;
+}
+
+/* Responsividade */
+@media (max-width: 720px) {
+
+    main {
+        padding: 0 16px;
+        margin-top: 22px;
+    }
+
+    .hero {
+        min-height: 420px;
+        padding: 28px;
+        background-image: linear-gradient(90deg,rgba(8,22,39,.88),rgba(8,22,39,.50)),url("/concessionaria.jpeg");
+    }
+
+    .benefits {
+        grid-template-columns: 1fr;
+    }
+
+    .metrics {
+        grid-template-columns: repeat(2,1fr);
+    }
+
+    .page-form form {
+        grid-template-columns: 1fr;
+    }
+
+    .grade {
+        grid-template-columns: 1fr;
+    }
+
+    header {
+        padding: 18px 16px;
+    }
+
+    nav {
+        padding: 10px 16px;
+    }
+
+    nav button {
+        padding: 9px 11px;
+    }
+
+    .hero h2 {
+        letter-spacing: -1px;
+        font-size: 34px;
+    }
+
+    .hero p {
+        font-size: 15px;
+    }
+
+}

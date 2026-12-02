@@ -51,7 +51,7 @@ function Foto({ carro, token }) {
 
     const abort = new AbortController();
 
-    if (carro.fotografia) {
+    if (carro.id != null && carro.fotografia) {
       fetch(`${CARROS}/${carro.id}/fotografia`, {
         headers: token
             ? { Authorization: `Bearer ${token}` }
@@ -63,6 +63,7 @@ function Foto({ carro, token }) {
               throw Error(`HTTP ${r.status}`);
             }
 
+            if (!r.headers.get('content-type')?.startsWith('image/')) throw Error('Resposta não é uma imagem');
             return r.blob();
           })
           .then(blob => {
@@ -90,24 +91,28 @@ function Foto({ carro, token }) {
     };
   }, [carro.id, carro.fotografia, token]);
 
-  return src ? (
-      <img
-          className="foto"
-          src={src}
-          alt={`${carro.marca} ${carro.modelo}`}
-          onError={() => {
-            setSrc('');
-            setFalha('Imagem inválida ou indisponível.');
-          }}
-      />
-  ) : (
-      <div className="foto placeholder">
-        {falha ||
-            (carro.fotografia
-                ? 'Carregando fotografia...'
-                : 'Sem fotografia')}
-      </div>
-  );
+    return src ? (
+        <img
+            className="foto"
+            src={src}
+            alt={`${carro.marca} ${carro.modelo}`}
+            onError={() => {
+                setSrc('');
+                setFalha('Imagem inválida ou indisponível.');
+            }}
+        />
+    ) : (
+        <div className="foto placeholder">
+            <img src="/car-outline.svg" alt="" />
+            <span>
+            {falha
+                ? 'Foto indisponível'
+                : carro.fotografia
+                    ? 'Carregando fotografia…'
+                    : 'Foto não cadastrada'}
+        </span>
+        </div>
+    );
 }
 
 // COMPONENTES DE FORMULARIO
@@ -544,7 +549,7 @@ export default function App() {
 
         <header>
 
-          <h1>Loja Carro</h1>
+          <h1><span className="brand-mark">LC</span> LOJA<span className="brand-accent">CARRO</span></h1>
 
           <span>
           {sessao
@@ -594,7 +599,7 @@ export default function App() {
 
         </nav>
 
-        <main>
+        <main className={`page-${pagina}`}>
 
           {erro && (
               <p role="alert" className="erro">
@@ -614,20 +619,34 @@ export default function App() {
 
           {pagina === 'inicio' && (
 
-              <section>
+              <>
+                  <section className="hero">
+                      <div className="hero-copy">
+                          <span className="eyebrow">
+                              LOJA CARRO / SEMINOVOS
+                          </span>
 
-                <h2>Bem-vindo à Loja Carro</h2>
+                          <h2>
+                              Seu próximo carro.<br />
+                              Seu próximo destino.
+                          </h2>
 
-                <p>
-                  Consulte nosso catálogo de veículos disponíveis.
-                </p>
+                          <p>
+                              Explore nosso estoque, compare veículos
+                              e agende sua visita em poucos cliques.
+                          </p>
 
-                <button onClick={abrirCatalogo}>
-                  Ver veículos
-                </button>
-
-              </section>
-
+                          <button onClick={abrirCatalogo}>
+                              Ver veículos <span aria-hidden="true">→</span>
+                          </button>
+                      </div>
+                  </section>
+                <div className="benefits">
+                  <article><span>01 / EXPLORE</span><h3>Encontre seu veículo</h3><p>Filtre por marca, modelo, ano e faixa de preço.</p></article>
+                  <article><span>02 / CONHEÇA</span><h3>Confira os detalhes</h3><p>Veja as informações e fotografias do estoque.</p></article>
+                  <article><span>03 / VISITE</span><h3>Agende sua visita</h3><p>Escolha um horário disponível diretamente pelo site.</p></article>
+                </div>
+              </>
           )}
 
           {/* LOGIN E CADASTRO */}
@@ -707,7 +726,7 @@ export default function App() {
 
               <>
 
-                <h2>Catálogo de veículos</h2>
+                <div className="page-heading"><span className="eyebrow">ESTOQUE / ENCONTRE SEU CARRO</span><h2>Catálogo de veículos</h2><p>Escolha o veículo que combina com você.</p></div>
 
                 <form
                     className="filtros"
@@ -765,7 +784,7 @@ export default function App() {
                       )
                       .map(c => (
 
-                          <article key={c.id}>
+                          <article className="vehicle-card" key={c.id}>
 
                             <Foto
                                 key={c.fotografia}
@@ -773,6 +792,7 @@ export default function App() {
                                 token={token}
                             />
 
+                            <div className="card-body"><span className="stock-status">Disponível</span>
                             <h3>
                               {c.marca} {c.modelo}
                             </h3>
@@ -787,8 +807,8 @@ export default function App() {
                             </p>
 
                             <button onClick={() => ver(c)}>
-                              Detalhes
-                            </button>
+                              Detalhes <span aria-hidden="true">→</span>
+                            </button></div>
 
                           </article>
 
@@ -871,7 +891,7 @@ export default function App() {
 
               <>
 
-                <h2>Painel administrativo</h2>
+                <div className="page-heading"><span className="eyebrow">GESTÃO / ESTOQUE</span><h2>Painel administrativo</h2><p>Gerencie os veículos e acompanhe a disponibilidade.</p></div><div className="metrics">{[["Veículos",carros.length],["Disponíveis",carros.filter(c=>c.situacao==='DISPONIVEL').length],["Reservados",carros.filter(c=>c.situacao==='RESERVADO').length],["Vendidos",carros.filter(c=>c.situacao==='VENDIDO').length]].map(([label,n])=><div key={label}><span>{label}</span><strong>{n}</strong></div>)}</div>
 
                 <button onClick={novo}>
                   Cadastrar veículo
@@ -881,7 +901,7 @@ export default function App() {
 
                   {carros.map(c => (
 
-                      <article key={c.id}>
+                      <article className="vehicle-card" key={c.id}>
 
                         <Foto
                             key={c.fotografia}
@@ -889,6 +909,7 @@ export default function App() {
                             token={token}
                         />
 
+                        <div className="card-body"><span className="stock-status">{c.situacao}</span>
                         <h3>
                           {c.marca} {c.modelo}
                         </h3>
@@ -909,7 +930,7 @@ export default function App() {
                             onClick={() => excluir(c)}
                         >
                           Desativar
-                        </button>
+                        </button></div>
 
                       </article>
 
@@ -1053,6 +1074,7 @@ export default function App() {
 
           )}
         </main>
+        <footer><strong>LOJA CARRO</strong><span>Catálogo digital · Agendamento de visitas</span></footer>
 
       </div>
   );
