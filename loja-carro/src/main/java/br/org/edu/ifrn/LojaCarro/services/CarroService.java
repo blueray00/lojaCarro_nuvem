@@ -192,8 +192,19 @@ public class CarroService {
             SituacaoVeiculo situacao
     ) {
 
-        return carroRepository
+        List<Carro> carros = carroRepository
                 .findAllBySituacaoAndAtivoTrue(situacao);
+
+        logService.info(
+                "LISTAGEM",
+                "CARROS",
+                null,
+                "SUCESSO",
+                "SITUACAO: " + situacao
+                        + " | QUANTIDADE: " + carros.size()
+        );
+
+        return carros;
     }
 
 

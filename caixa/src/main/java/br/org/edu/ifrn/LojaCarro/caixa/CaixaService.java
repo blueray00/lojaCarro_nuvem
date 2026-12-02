@@ -1,7 +1,7 @@
-
 package br.org.edu.ifrn.LojaCarro.caixa;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,10 +15,12 @@ public class CaixaService {
     public CaixaService(
             CaixaRepository caixaRepository,
             CaixaLogPublisher logPublisher) {
+
         this.caixaRepository = caixaRepository;
         this.logPublisher = logPublisher;
     }
 
+    @Transactional
     public Caixa abrirCaixa(double saldoInicial) {
 
         if (saldoInicial < 0) {
@@ -38,6 +40,7 @@ public class CaixaService {
         }
 
         Caixa caixa = new Caixa();
+
         caixa.setSaldoInicial(saldoInicial);
         caixa.setSaldoFinal(saldoInicial);
         caixa.setTotalEntradas(0);
@@ -48,7 +51,10 @@ public class CaixaService {
         Caixa salvo = caixaRepository.save(caixa);
 
         logPublisher.enviarLog(
-                "INFO: Caixa aberto. ID: " + salvo.getId()
+                "ABERTURA_CAIXA",
+                salvo.getId(),
+                "Caixa aberto. ID: " + salvo.getId()
+                        + " | Saldo inicial: " + saldoInicial
         );
 
         return salvo;
@@ -59,12 +65,14 @@ public class CaixaService {
     }
 
     public Caixa buscarPorId(Long id) {
+
         return caixaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Caixa não encontrado: " + id
                 ));
     }
 
+    @Transactional
     public Caixa registrarEntrada(Long id, double valor) {
 
         if (valor <= 0) {
@@ -87,12 +95,17 @@ public class CaixaService {
         Caixa salvo = caixaRepository.save(caixa);
 
         logPublisher.enviarLog(
-                "INFO: Entrada registrada no caixa " + id
+                "ENTRADA_CAIXA",
+                id,
+                "Entrada registrada no caixa " + id
+                        + " | Valor: " + valor
+                        + " | Saldo atual: " + salvo.getSaldoFinal()
         );
 
         return salvo;
     }
 
+    @Transactional
     public Caixa registrarSaida(Long id, double valor) {
 
         if (valor <= 0) {
@@ -121,12 +134,17 @@ public class CaixaService {
         Caixa salvo = caixaRepository.save(caixa);
 
         logPublisher.enviarLog(
-                "WARN: Saída registrada no caixa " + id
+                "SAIDA_CAIXA",
+                id,
+                "Saída registrada no caixa " + id
+                        + " | Valor: " + valor
+                        + " | Saldo atual: " + salvo.getSaldoFinal()
         );
 
         return salvo;
     }
 
+    @Transactional
     public Caixa fecharCaixa(Long id) {
 
         Caixa caixa = buscarPorId(id);
@@ -138,13 +156,19 @@ public class CaixaService {
         Caixa salvo = caixaRepository.save(caixa);
 
         logPublisher.enviarLog(
-                "INFO: Caixa fechado. ID: " + id
+                "FECHAMENTO_CAIXA",
+                id,
+                "Caixa fechado. ID: " + id
+                        + " | Total de entradas: " + salvo.getTotalEntradas()
+                        + " | Total de saídas: " + salvo.getTotalSaidas()
+                        + " | Saldo final: " + salvo.getSaldoFinal()
         );
 
         return salvo;
     }
 
     private void validarCaixaAberto(Caixa caixa) {
+
         if (!"ABERTO".equals(caixa.getStatus())) {
             throw new IllegalArgumentException(
                     "O caixa não está aberto."

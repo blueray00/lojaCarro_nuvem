@@ -1,4 +1,3 @@
-
 package br.org.edu.ifrn.LojaCarro.vendas;
 
 import br.org.edu.ifrn.LojaCarro.model.Venda;
@@ -35,24 +34,35 @@ public class VendaService {
     public Venda cadastrar(Venda venda) {
 
         if (venda == null) {
-            throw new IllegalArgumentException("Venda inválida.");
+
+            throw new IllegalArgumentException(
+                    "Venda inválida."
+            );
         }
 
         if (venda.getCarroId() == null || venda.getCarroId() <= 0) {
-            throw new IllegalArgumentException("Informe um carro válido.");
+
+            throw new IllegalArgumentException(
+                    "Informe um carro válido."
+            );
         }
 
         if (venda.getVendedorId() == null || venda.getVendedorId() <= 0) {
-            throw new IllegalArgumentException("Informe um vendedor válido.");
+
+            throw new IllegalArgumentException(
+                    "Informe um vendedor válido."
+            );
         }
 
         if (venda.getValor() <= 0) {
+
             throw new IllegalArgumentException(
                     "O valor da venda deve ser maior que zero."
             );
         }
 
         if (venda.getDataVenda() == null) {
+
             throw new IllegalArgumentException(
                     "Informe a data da venda."
             );
@@ -81,8 +91,14 @@ public class VendaService {
         );
 
         logPublisher.enviarLog(
-                "INFO: Venda cadastrada e integrada ao caixa e comissão. ID: "
-                        + salva.getId()
+                "CADASTRO_VENDA",
+                salva.getId(),
+                "Venda cadastrada e integrada ao caixa e comissão."
+                        + " ID: " + salva.getId()
+                        + " | Carro: " + salva.getCarroId()
+                        + " | Vendedor: " + salva.getVendedorId()
+                        + " | Caixa: " + caixaAberto.getId()
+                        + " | Valor: " + salva.getValor()
         );
 
         return salva;
@@ -93,6 +109,7 @@ public class VendaService {
     }
 
     public Venda buscarPorId(Long id) {
+
         return vendaRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Venda não encontrada: " + id
@@ -123,12 +140,18 @@ public class VendaService {
         Venda salva = vendaRepository.save(venda);
 
         logPublisher.enviarLog(
-                "INFO: Venda atualizada. ID: " + id
+                "ATUALIZACAO_VENDA",
+                id,
+                "Venda atualizada. ID: " + id
+                        + " | Carro: " + salva.getCarroId()
+                        + " | Vendedor: " + salva.getVendedorId()
+                        + " | Valor: " + salva.getValor()
         );
 
         return salva;
     }
 
+    @Transactional
     public void excluir(Long id) {
 
         Venda venda = buscarPorId(id);
@@ -136,7 +159,9 @@ public class VendaService {
         vendaRepository.delete(venda);
 
         logPublisher.enviarLog(
-                "WARN: Venda excluída. ID: " + id
+                "EXCLUSAO_VENDA",
+                id,
+                "Venda excluída. ID: " + id
         );
     }
 }

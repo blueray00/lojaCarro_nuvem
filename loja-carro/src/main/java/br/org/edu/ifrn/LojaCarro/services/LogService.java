@@ -7,6 +7,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+
 @Service
 public class LogService {
 
@@ -29,7 +34,26 @@ public class LogService {
 
 
     public String getQuemFez() {
-        return "RAYNARA";
+
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+
+            return "ANONIMO";
+        }
+
+        if (authentication instanceof JwtAuthenticationToken jwt) {
+
+            String id = jwt.getToken().getSubject();
+            String perfil = jwt.getToken().getClaimAsString("perfil");
+
+            return perfil + " #" + id;
+        }
+
+        return authentication.getName();
     }
 
 

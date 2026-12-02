@@ -3,6 +3,7 @@ package br.org.edu.ifrn.LojaCarro.controllers;
 import br.org.edu.ifrn.LojaCarro.dto.AgendamentoRequest;
 import br.org.edu.ifrn.LojaCarro.dto.AgendamentoResponse;
 import br.org.edu.ifrn.LojaCarro.services.AgendamentoService;
+import br.org.edu.ifrn.LojaCarro.services.LogService;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -21,11 +22,14 @@ import java.util.List;
 public class AgendamentoController {
 
     private final AgendamentoService agendamentoService;
+    private final LogService logService;
 
     public AgendamentoController(
-            AgendamentoService agendamentoService
+            AgendamentoService agendamentoService,
+            LogService logService
     ) {
         this.agendamentoService = agendamentoService;
+        this.logService = logService;
     }
 
     // IDENTIFICAR USUARIO PELO JWT
@@ -58,6 +62,32 @@ public class AgendamentoController {
         }
     }
 
+    // REGISTRAR FALHAS
+
+    private void registrarFalha(
+            String acao,
+            String afetado,
+            Long id,
+            RuntimeException e
+    ) {
+
+        String detalhes = "Falha na operacao.";
+
+        if (e instanceof ResponseStatusException erro) {
+
+            detalhes = "HTTP " + erro.getStatusCode().value()
+                    + " | " + erro.getReason();
+        }
+
+        logService.warn(
+                acao,
+                afetado,
+                id,
+                "ERRO",
+                detalhes
+        );
+    }
+
     // CONSULTAR DISPONIBILIDADE
 
     @GetMapping("/disponibilidade")
@@ -71,12 +101,37 @@ public class AgendamentoController {
 
     ) {
 
-        return ResponseEntity.ok(
-                agendamentoService.consultarDisponibilidade(
-                        carroId,
-                        data
-                )
-        );
+        try {
+
+            List<LocalTime> horarios =
+                    agendamentoService.consultarDisponibilidade(
+                            carroId,
+                            data
+                    );
+
+            logService.info(
+                    "CONSULTA_DISPONIBILIDADE",
+                    "CARRO",
+                    carroId,
+                    "SUCESSO",
+                    "DATA: " + data
+                            + " | HORARIOS DISPONIVEIS: "
+                            + horarios.size()
+            );
+
+            return ResponseEntity.ok(horarios);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "CONSULTA_DISPONIBILIDADE",
+                    "CARRO",
+                    carroId,
+                    e
+            );
+
+            throw e;
+        }
     }
 
     // CRIAR AGENDAMENTO
@@ -90,14 +145,39 @@ public class AgendamentoController {
 
     ) {
 
-        Long clienteId = identificarUsuario(jwt);
+        try {
 
-        AgendamentoResponse agendamento =
-                agendamentoService.agendar(clienteId, dados);
+            Long clienteId = identificarUsuario(jwt);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(agendamento);
+            AgendamentoResponse agendamento =
+                    agendamentoService.agendar(clienteId, dados);
+
+            logService.info(
+                    "AGENDAMENTO",
+                    "AGENDAMENTO",
+                    agendamento.id(),
+                    "SUCESSO",
+                    "CLIENTE: " + clienteId
+                            + " | CARRO: " + agendamento.carroId()
+                            + " | INICIO: " + agendamento.inicio()
+                            + " | FIM: " + agendamento.fim()
+            );
+
+            return ResponseEntity
+                    .status(HttpStatus.CREATED)
+                    .body(agendamento);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "AGENDAMENTO",
+                    "AGENDAMENTO",
+                    null,
+                    e
+            );
+
+            throw e;
+        }
     }
 
     // CONSULTAR MEUS AGENDAMENTOS
@@ -109,11 +189,36 @@ public class AgendamentoController {
 
     ) {
 
-        return ResponseEntity.ok(
-                agendamentoService.listarMeus(
-                        identificarUsuario(jwt)
-                )
-        );
+        try {
+
+            Long clienteId = identificarUsuario(jwt);
+
+            List<AgendamentoResponse> agendamentos =
+                    agendamentoService.listarMeus(clienteId);
+
+            logService.info(
+                    "LISTAGEM",
+                    "AGENDAMENTOS",
+                    null,
+                    "SUCESSO",
+                    "CLIENTE: " + clienteId
+                            + " | QUANTIDADE: "
+                            + agendamentos.size()
+            );
+
+            return ResponseEntity.ok(agendamentos);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "LISTAGEM",
+                    "AGENDAMENTOS",
+                    null,
+                    e
+            );
+
+            throw e;
+        }
     }
 
     // CANCELAR AGENDAMENTO
@@ -127,18 +232,41 @@ public class AgendamentoController {
 
     ) {
 
-        Long usuarioId = identificarUsuario(jwt);
+        try {
 
-        boolean admin =
-                "ADMIN".equals(jwt.getClaimAsString("perfil"));
+            Long usuarioId = identificarUsuario(jwt);
 
-        return ResponseEntity.ok(
-                agendamentoService.cancelar(
-                        id,
-                        usuarioId,
-                        admin
-                )
-        );
+            boolean admin =
+                    "ADMIN".equals(jwt.getClaimAsString("perfil"));
+
+            AgendamentoResponse agendamento =
+                    agendamentoService.cancelar(
+                            id,
+                            usuarioId,
+                            admin
+                    );
+
+            logService.info(
+                    "CANCELAMENTO",
+                    "AGENDAMENTO",
+                    id,
+                    "SUCESSO",
+                    "STATUS: " + agendamento.status()
+            );
+
+            return ResponseEntity.ok(agendamento);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "CANCELAMENTO",
+                    "AGENDAMENTO",
+                    id,
+                    e
+            );
+
+            throw e;
+        }
     }
 
     // LISTAR TODOS - ADMINISTRADOR
@@ -155,12 +283,38 @@ public class AgendamentoController {
 
     ) {
 
-        return ResponseEntity.ok(
-                agendamentoService.listarTodos(
-                        data,
-                        carroId
-                )
-        );
+        try {
+
+            List<AgendamentoResponse> agendamentos =
+                    agendamentoService.listarTodos(
+                            data,
+                            carroId
+                    );
+
+            logService.info(
+                    "LISTAGEM",
+                    "AGENDAMENTOS",
+                    null,
+                    "SUCESSO",
+                    "DATA: " + data
+                            + " | CARRO: " + carroId
+                            + " | QUANTIDADE: "
+                            + agendamentos.size()
+            );
+
+            return ResponseEntity.ok(agendamentos);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "LISTAGEM",
+                    "AGENDAMENTOS",
+                    null,
+                    e
+            );
+
+            throw e;
+        }
     }
 
     // MARCAR COMO REALIZADO
@@ -172,8 +326,31 @@ public class AgendamentoController {
 
     ) {
 
-        return ResponseEntity.ok(
-                agendamentoService.realizar(id)
-        );
+        try {
+
+            AgendamentoResponse agendamento =
+                    agendamentoService.realizar(id);
+
+            logService.info(
+                    "REALIZACAO",
+                    "AGENDAMENTO",
+                    id,
+                    "SUCESSO",
+                    "STATUS: " + agendamento.status()
+            );
+
+            return ResponseEntity.ok(agendamento);
+
+        } catch (RuntimeException e) {
+
+            registrarFalha(
+                    "REALIZACAO",
+                    "AGENDAMENTO",
+                    id,
+                    e
+            );
+
+            throw e;
+        }
     }
 }

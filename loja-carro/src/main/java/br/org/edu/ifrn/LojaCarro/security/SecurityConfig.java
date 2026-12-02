@@ -118,6 +118,12 @@ public class SecurityConfig {
 
                         // DEMAIS ENDPOINTS
 
+                        .requestMatchers(
+                                "/vendas", "/vendas/**",
+                                "/caixas", "/caixas/**",
+                                "/comissoes", "/comissoes/**"
+                        ).hasRole("ADMIN")
+
                         .anyRequest().denyAll()
                 )
 

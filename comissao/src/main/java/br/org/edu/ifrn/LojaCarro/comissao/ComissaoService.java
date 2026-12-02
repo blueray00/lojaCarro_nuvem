@@ -1,7 +1,7 @@
-
 package br.org.edu.ifrn.LojaCarro.comissao;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,10 +15,12 @@ public class ComissaoService {
     public ComissaoService(
             ComissaoRepository comissaoRepository,
             ComissaoLogPublisher logPublisher) {
+
         this.comissaoRepository = comissaoRepository;
         this.logPublisher = logPublisher;
     }
 
+    @Transactional
     public Comissao calcular(
             Long vendaId,
             Long vendedorId,
@@ -28,18 +30,21 @@ public class ComissaoService {
         if (vendaId == null || vendaId <= 0
                 || vendedorId == null || vendedorId <= 0
                 || valorVenda <= 0) {
+
             throw new IllegalArgumentException(
                     "Dados da venda inválidos."
             );
         }
 
         if (percentual <= 0 || percentual > 100) {
+
             throw new IllegalArgumentException(
                     "O percentual deve estar entre 0 e 100."
             );
         }
 
         if (!comissaoRepository.findByVendaId(vendaId).isEmpty()) {
+
             throw new IllegalArgumentException(
                     "Já existe comissão cadastrada para essa venda."
             );
@@ -56,7 +61,13 @@ public class ComissaoService {
         Comissao salva = comissaoRepository.save(comissao);
 
         logPublisher.enviarLog(
-                "INFO: Comissão calculada. ID: " + salva.getId()
+                "CALCULO_COMISSAO",
+                salva.getId(),
+                "Comissão calculada. ID: " + salva.getId()
+                        + " | Venda: " + vendaId
+                        + " | Vendedor: " + vendedorId
+                        + " | Percentual: " + percentual
+                        + " | Valor: " + (valorVenda * percentual / 100)
         );
 
         return salva;
@@ -71,19 +82,24 @@ public class ComissaoService {
     }
 
     public Comissao buscarPorId(Long id) {
+
         return comissaoRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException(
                         "Comissão não encontrada: " + id
                 ));
     }
 
+    @Transactional
     public void excluir(Long id) {
+
         Comissao comissao = buscarPorId(id);
 
         comissaoRepository.delete(comissao);
 
         logPublisher.enviarLog(
-                "WARN: Comissão excluída. ID: " + id
+                "EXCLUSAO_COMISSAO",
+                id,
+                "Comissão excluída. ID: " + id
         );
     }
 }

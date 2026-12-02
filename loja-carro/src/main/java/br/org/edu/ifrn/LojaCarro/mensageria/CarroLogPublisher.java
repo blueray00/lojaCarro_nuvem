@@ -1,13 +1,16 @@
-
 package br.org.edu.ifrn.LojaCarro.mensageria;
 
-import org.springframework.amqp.AmqpException;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.stereotype.Service;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -18,9 +21,14 @@ public class CarroLogPublisher {
             LoggerFactory.getLogger(CarroLogPublisher.class);
 
     private final RabbitTemplate rabbitTemplate;
+    private final ObjectMapper objectMapper;
 
-    public CarroLogPublisher(RabbitTemplate rabbitTemplate) {
+    public CarroLogPublisher(
+            RabbitTemplate rabbitTemplate,
+            ObjectMapper objectMapper
+    ) {
         this.rabbitTemplate = rabbitTemplate;
+        this.objectMapper = objectMapper;
     }
 
     public void enviarLog(
@@ -29,28 +37,46 @@ public class CarroLogPublisher {
             String afetado,
             Long id,
             String resultado,
-            String detalhes) {
-
-        Map<String, Object> mensagem = new LinkedHashMap<>();
-
-        mensagem.put("quemFez", quemFez);
-        mensagem.put("acao", acao);
-        mensagem.put("afetado", afetado);
-        mensagem.put("id", id);
-        mensagem.put("resultado", resultado);
-        mensagem.put("detalhes", detalhes);
-        mensagem.put("dataHora", LocalDateTime.now().toString());
+            String detalhes
+    ) {
 
         try {
-            rabbitTemplate.convertAndSend("sistema.logs", mensagem);
 
-            logger.info("Log enviado ao RabbitMQ: {} - {}", acao, afetado);
+            Map<String, Object> log = new LinkedHashMap<>();
 
-        } catch (AmqpException e) {
-            logger.error(
-                    "Não foi possível enviar o log ao RabbitMQ. Ação: {}. Motivo: {}",
+            log.put("quemFez", quemFez);
+            log.put("acao", acao);
+            log.put("afetado", afetado);
+            log.put("id", id);
+            log.put("resultado", resultado);
+            log.put("detalhes", detalhes);
+            log.put("dataHora", LocalDateTime.now(
+                    ZoneId.of("America/Fortaleza")
+            ).toString());
+
+            byte[] json = objectMapper.writeValueAsBytes(log);
+
+            Message mensagem = MessageBuilder
+                    .withBody(json)
+                    .setContentType("application/json")
+                    .setContentEncoding("UTF-8")
+                    .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
+                    .build();
+
+            rabbitTemplate.send("", "sistema.logs", mensagem);
+
+            logger.info(
+                    "Log JSON enviado ao RabbitMQ: {} - {}",
                     acao,
-                    e.getMessage()
+                    afetado
+            );
+
+        } catch (Exception e) {
+
+            logger.error(
+                    "Falha ao enviar log ao RabbitMQ. Acao: {}",
+                    acao,
+                    e
             );
         }
     }
