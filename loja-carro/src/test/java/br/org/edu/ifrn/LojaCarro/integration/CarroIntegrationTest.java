@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.nio.file.Files;
 
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -62,6 +63,9 @@ class CarroIntegrationTest {
     private Carro corolla;
     private Carro civic;
     private Carro carroInativo;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     @TempDir
     static Path diretorioTemporario;

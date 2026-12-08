@@ -29,6 +29,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -49,6 +52,9 @@ class AgendamentoIntegrationTest {
     private Carro carro;
     private Carro outroCarro;
     private LocalDateTime inicio;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     @BeforeEach
     void preparar() {

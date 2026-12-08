@@ -50,6 +50,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -89,6 +91,9 @@ class FotografiaIntegrationTest {
 
     @MockitoBean
     private LogService logService;
+
+    @MockitoBean
+    private RabbitTemplate rabbitTemplate;
 
     private Carro carro;
 
