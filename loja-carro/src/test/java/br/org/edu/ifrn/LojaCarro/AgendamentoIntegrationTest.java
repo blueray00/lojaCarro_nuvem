@@ -32,10 +32,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+
+import javax.crypto.spec.SecretKeySpec;
+import java.util.Base64;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AgendamentoIntegrationTest {
+
+    @Value("${app.jwt.secret}")
+    private String segredoJwt;
+
+    @Value("${app.jwt.issuer}")
+    private String emissorJwt;
 
     @Autowired
     private MockMvc mockMvc;
@@ -454,5 +469,150 @@ class AgendamentoIntegrationTest {
             executor.shutdownNow();
             executor.awaitTermination(30, TimeUnit.SECONDS);
         }
+    }
+    private String gerarTokenReal(
+            String perfil,
+            Instant expiracao
+    ) {
+
+        byte[] chave = Base64.getDecoder().decode(segredoJwt);
+
+        var secretKey = new SecretKeySpec(
+                chave,
+                "HmacSHA256"
+        );
+
+        JwtEncoder encoder = new NimbusJwtEncoder(
+                new ImmutableSecret<>(secretKey)
+        );
+
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(emissorJwt)
+                .subject("101")
+                .issuedAt(Instant.now().minusSeconds(7200))
+                .expiresAt(expiracao)
+                .claim("perfil", perfil)
+                .build();
+
+        JwsHeader header = JwsHeader
+                .with(MacAlgorithm.HS256)
+                .build();
+
+        return encoder.encode(
+                JwtEncoderParameters.from(header, claims)
+        ).getTokenValue();
+    }
+
+// TESTE 12 - TOKEN INVALIDO
+
+    @Test
+    void deveRejeitarTokenInvalido() throws Exception {
+
+        mockMvc.perform(
+                        get("/agendamentos/meus")
+                                .header(
+                                        "Authorization",
+                                        "Bearer token-invalido"
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+// TESTE 13 - TOKEN ADULTERADO
+
+    @Test
+    void deveRejeitarTokenAdulterado() throws Exception {
+
+        String token = gerarTokenReal(
+                "CLIENTE",
+                Instant.now().plusSeconds(3600)
+        );
+
+        String[] partes = token.split("\\.");
+
+        String assinatura = partes[2];
+
+        char primeiro = assinatura.charAt(0) == 'A'
+                ? 'B'
+                : 'A';
+
+        partes[2] = primeiro + assinatura.substring(1);
+
+        String adulterado = String.join(".", partes);
+
+        mockMvc.perform(
+                        get("/agendamentos/meus")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + adulterado
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+// TESTE 14 - TOKEN EXPIRADO
+
+    @Test
+    void deveRejeitarTokenExpirado() throws Exception {
+
+        String token = gerarTokenReal(
+                "CLIENTE",
+                Instant.now().minusSeconds(3600)
+        );
+
+        mockMvc.perform(
+                        get("/agendamentos/meus")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + token
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+// TESTE 15 - PROTECAO DO ESTOQUE
+
+    @Test
+    void deveImpedirClienteDeExcluirVeiculo() throws Exception {
+
+        String token = gerarTokenReal(
+                "CLIENTE",
+                Instant.now().plusSeconds(3600)
+        );
+
+        mockMvc.perform(
+                        delete("/carro/{id}", carro.getId())
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + token
+                                )
+                )
+                .andExpect(status().isForbidden());
+
+        assertTrue(
+                carroRepository.findById(carro.getId())
+                        .orElseThrow()
+                        .isAtivo()
+        );
+    }
+
+// TESTE 16 - TOKEN VALIDO
+
+    @Test
+    void deveAceitarTokenValido() throws Exception {
+
+        String token = gerarTokenReal(
+                "CLIENTE",
+                Instant.now().plusSeconds(3600)
+        );
+
+        mockMvc.perform(
+                        get("/agendamentos/meus")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + token
+                                )
+                )
+                .andExpect(status().isOk());
     }
 }
