@@ -26,10 +26,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.Instant;
+
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.*;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class AuthIntegrationTest {
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
 
     @Autowired
     private MockMvc mockMvc;
@@ -262,5 +270,75 @@ class AuthIntegrationTest {
                         .value("CLIENTE"))
                 .andExpect(jsonPath("$.senha")
                         .doesNotExist());
+    }
+    @Test
+    void deveRejeitarTokenInvalido() throws Exception {
+
+        mockMvc.perform(
+                        get("/usuarios")
+                                .header(
+                                        "Authorization",
+                                        "Bearer token-invalido"
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deveRejeitarTokenAdulterado() throws Exception {
+
+        String token = jwtService.gerarToken(admin);
+
+        String[] partes = token.split("\\.");
+
+        String assinatura = partes[2];
+
+        char primeiro = assinatura.charAt(0) == 'A'
+                ? 'B'
+                : 'A';
+
+        partes[2] = primeiro + assinatura.substring(1);
+
+        String tokenAdulterado = String.join(".", partes);
+
+        mockMvc.perform(
+                        get("/usuarios")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + tokenAdulterado
+                                )
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void deveRejeitarTokenExpirado() throws Exception {
+
+        Instant agora = Instant.now();
+
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer("loja-usuario")
+                .subject(admin.getId().toString())
+                .issuedAt(agora.minusSeconds(7200))
+                .expiresAt(agora.minusSeconds(3600))
+                .claim("perfil", "ADMIN")
+                .build();
+
+        JwsHeader header = JwsHeader
+                .with(MacAlgorithm.HS256)
+                .build();
+
+        String tokenExpirado = jwtEncoder.encode(
+                JwtEncoderParameters.from(header, claims)
+        ).getTokenValue();
+
+        mockMvc.perform(
+                        get("/usuarios")
+                                .header(
+                                        "Authorization",
+                                        "Bearer " + tokenExpirado
+                                )
+                )
+                .andExpect(status().isUnauthorized());
     }
 }
