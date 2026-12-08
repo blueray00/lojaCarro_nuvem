@@ -7,13 +7,22 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencias e build
 node_modules
 dist
 dist-ssr
 *.local
 
+# Cobertura de testes
+coverage/
+
 # Banco H2 local
 data/
+
+# Variaveis de ambiente
+.env
+.env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
@@ -25,10 +34,3 @@ data/
 *.njsproj
 *.sln
 *.sw?
-
-# Playwright
-/test-results/
-/playwright-report/
-/blob-report/
-/playwright/.cache/
-/playwright/.auth/

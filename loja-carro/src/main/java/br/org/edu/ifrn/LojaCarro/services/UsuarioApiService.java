@@ -6,6 +6,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 public class UsuarioApiService {
@@ -13,9 +14,12 @@ public class UsuarioApiService {
     private final RestClient restClient;
 
     @Autowired
-    public UsuarioApiService() {
+    public UsuarioApiService(
+            @Value("${app.usuario.api-url:http://localhost:8081}")
+            String usuarioApiUrl
+    ) {
         this(RestClient.builder()
-                .baseUrl("http://localhost:8081")
+                .baseUrl(usuarioApiUrl)
                 .build());
     }
 
