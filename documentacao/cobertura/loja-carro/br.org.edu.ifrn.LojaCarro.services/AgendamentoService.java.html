@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgendamentoService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.services</a> &gt; <span class="el_source">AgendamentoService.java</span></div><h1>AgendamentoService.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.services;
+
+import br.org.edu.ifrn.LojaCarro.dto.AgendamentoRequest;
+import br.org.edu.ifrn.LojaCarro.dto.AgendamentoResponse;
+import br.org.edu.ifrn.LojaCarro.model.Agendamento;
+import br.org.edu.ifrn.LojaCarro.model.Carro;
+import br.org.edu.ifrn.LojaCarro.model.enums.SituacaoVeiculo;
+import br.org.edu.ifrn.LojaCarro.model.enums.StatusAgendamento;
+import br.org.edu.ifrn.LojaCarro.repository.AgendamentoRepository;
+import br.org.edu.ifrn.LojaCarro.repository.CarroRepository;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.*;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class AgendamentoService {
+
+    private final AgendamentoRepository agendamentoRepository;
+    private final CarroRepository carroRepository;
+    private final UsuarioApiService usuarioApiService;
+
+<span class="fc" id="L29">    private static final ZoneId FUSO =</span>
+<span class="fc" id="L30">            ZoneId.of(&quot;America/Fortaleza&quot;);</span>
+
+<span class="fc" id="L32">    private static final LocalTime ABERTURA =</span>
+<span class="fc" id="L33">            LocalTime.of(8, 0);</span>
+
+<span class="fc" id="L35">    private static final LocalTime FECHAMENTO =</span>
+<span class="fc" id="L36">            LocalTime.of(18, 0);</span>
+
+    private static final int DURACAO = 30;
+
+    public AgendamentoService(
+            AgendamentoRepository agendamentoRepository,
+            CarroRepository carroRepository,
+            UsuarioApiService usuarioApiService
+<span class="fc" id="L44">    ) {</span>
+<span class="fc" id="L45">        this.agendamentoRepository = agendamentoRepository;</span>
+<span class="fc" id="L46">        this.carroRepository = carroRepository;</span>
+<span class="fc" id="L47">        this.usuarioApiService = usuarioApiService;</span>
+<span class="fc" id="L48">    }</span>
+
+    private LocalDateTime agora() {
+<span class="fc" id="L51">        return LocalDateTime.now(FUSO);</span>
+    }
+
+    // VALIDAR HORARIO
+
+    private void validarHorario(LocalDateTime inicio) {
+
+<span class="pc bpc" id="L58" title="1 of 2 branches missed.">        if (inicio == null) {</span>
+<span class="nc" id="L59">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Informe a data e o horario.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        if (!inicio.isAfter(agora())) {</span>
+<span class="fc" id="L66">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Nao e permitido agendar no passado.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L72" title="All 2 branches covered.">        if (inicio.getDayOfWeek() == DayOfWeek.SUNDAY) {</span>
+<span class="fc" id="L73">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;A loja nao funciona aos domingos.&quot;
+            );
+        }
+
+<span class="fc" id="L79">        LocalDateTime fim = inicio.plusMinutes(DURACAO);</span>
+
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        if (inicio.toLocalTime().isBefore(ABERTURA)</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">                || fim.toLocalTime().isAfter(FECHAMENTO)</span>
+<span class="pc bpc" id="L83" title="1 of 2 branches missed.">                || !inicio.toLocalDate().equals(fim.toLocalDate())) {</span>
+
+<span class="fc" id="L85">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Horario de funcionamento: 08h as 18h.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L91" title="1 of 2 branches missed.">        if (inicio.getMinute() % 15 != 0</span>
+<span class="pc bpc" id="L92" title="1 of 2 branches missed.">                || inicio.getSecond() != 0</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">                || inicio.getNano() != 0) {</span>
+
+<span class="nc" id="L95">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Selecione um horario em intervalos de 15 minutos.&quot;
+            );
+        }
+<span class="fc" id="L100">    }</span>
+
+    // VALIDAR VEICULO
+
+    private void validarVeiculo(Carro carro) {
+
+<span class="pc bpc" id="L106" title="1 of 2 branches missed.">        if (!carro.isAtivo()</span>
+<span class="fc bfc" id="L107" title="All 2 branches covered.">                || carro.getSituacao() != SituacaoVeiculo.DISPONIVEL) {</span>
+
+<span class="fc" id="L109">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Veiculo indisponivel para agendamento.&quot;
+            );
+        }
+<span class="fc" id="L114">    }</span>
+
+    // CRIAR AGENDAMENTO
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public AgendamentoResponse agendar(
+            Long clienteId,
+            AgendamentoRequest dados
+    ) {
+
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">        if (dados == null</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">                || dados.carroId() == null</span>
+<span class="pc bpc" id="L126" title="1 of 2 branches missed.">                || dados.carroId() &lt;= 0) {</span>
+
+<span class="nc" id="L128">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Informe um veiculo valido.&quot;
+            );
+        }
+
+<span class="fc" id="L134">        validarHorario(dados.inicio());</span>
+
+        // Bloqueia o veiculo durante a confirmacao.
+        // Requisicoes simultaneas aguardam a liberacao.
+
+<span class="fc" id="L139">        Carro carro = carroRepository</span>
+<span class="fc" id="L140">                .findByIdAndAtivoTrueForUpdate(dados.carroId())</span>
+<span class="pc" id="L141">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Veiculo nao encontrado.&quot;
+                ));
+
+<span class="fc" id="L146">        validarVeiculo(carro);</span>
+
+        // Revalida o horario depois de obter o bloqueio.
+
+<span class="fc" id="L150">        validarHorario(dados.inicio());</span>
+
+<span class="fc" id="L152">        LocalDateTime inicio = dados.inicio();</span>
+<span class="fc" id="L153">        LocalDateTime fim = inicio.plusMinutes(DURACAO);</span>
+
+<span class="fc" id="L155">        long conflitos = agendamentoRepository.contarConflitos(</span>
+<span class="fc" id="L156">                carro.getId(),</span>
+                inicio,
+                fim,
+                StatusAgendamento.CONFIRMADO
+        );
+
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (conflitos &gt; 0) {</span>
+<span class="fc" id="L163">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Este horario ja esta ocupado.&quot;
+            );
+        }
+
+<span class="fc" id="L169">        Agendamento agendamento = new Agendamento();</span>
+
+<span class="fc" id="L171">        agendamento.setCarro(carro);</span>
+<span class="fc" id="L172">        agendamento.setClienteId(clienteId);</span>
+<span class="fc" id="L173">        agendamento.setInicio(inicio);</span>
+<span class="fc" id="L174">        agendamento.setFim(fim);</span>
+<span class="fc" id="L175">        agendamento.setStatus(StatusAgendamento.CONFIRMADO);</span>
+
+<span class="fc" id="L177">        Agendamento salvo =</span>
+<span class="fc" id="L178">                agendamentoRepository.saveAndFlush(agendamento);</span>
+
+<span class="fc" id="L180">        return AgendamentoResponse.from(salvo, null);</span>
+    }
+
+    // CONSULTAR HORARIOS DISPONIVEIS
+
+    @Transactional(readOnly = true)
+    public List&lt;LocalTime&gt; consultarDisponibilidade(
+            Long carroId,
+            LocalDate data
+    ) {
+
+<span class="pc bpc" id="L191" title="3 of 6 branches missed.">        if (carroId == null || carroId &lt;= 0 || data == null) {</span>
+<span class="nc" id="L192">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Informe o veiculo e a data.&quot;
+            );
+        }
+
+<span class="fc" id="L198">        Carro carro = carroRepository</span>
+<span class="fc" id="L199">                .findByIdAndAtivoTrue(carroId)</span>
+<span class="pc" id="L200">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Veiculo nao encontrado.&quot;
+                ));
+
+<span class="fc" id="L205">        validarVeiculo(carro);</span>
+
+<span class="pc bpc" id="L207" title="1 of 2 branches missed.">        if (data.isBefore(agora().toLocalDate())</span>
+<span class="pc bpc" id="L208" title="1 of 2 branches missed.">                || data.getDayOfWeek() == DayOfWeek.SUNDAY) {</span>
+
+<span class="nc" id="L210">            return List.of();</span>
+        }
+
+<span class="fc" id="L213">        LocalDateTime inicioDia = data.atTime(ABERTURA);</span>
+<span class="fc" id="L214">        LocalDateTime fimDia = data.atTime(FECHAMENTO);</span>
+
+<span class="fc" id="L216">        List&lt;Agendamento&gt; ocupados =</span>
+<span class="fc" id="L217">                agendamentoRepository.buscarOcupados(</span>
+                        carroId,
+                        inicioDia,
+                        fimDia,
+                        StatusAgendamento.CONFIRMADO
+                );
+
+<span class="fc" id="L224">        List&lt;LocalTime&gt; horarios = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L226">        LocalDateTime atual = inicioDia;</span>
+<span class="fc" id="L227">        LocalDateTime momentoAtual = agora();</span>
+
+<span class="fc bfc" id="L229" title="All 2 branches covered.">        while (!atual.plusMinutes(DURACAO).isAfter(fimDia)) {</span>
+
+<span class="fc" id="L231">            LocalDateTime inicio = atual;</span>
+<span class="fc" id="L232">            LocalDateTime fim = inicio.plusMinutes(DURACAO);</span>
+
+<span class="fc" id="L234">            boolean conflito = ocupados.stream().anyMatch(a -&gt;</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">                    a.getInicio().isBefore(fim)</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">                            &amp;&amp; a.getFim().isAfter(inicio)</span>
+            );
+
+<span class="pc bpc" id="L239" title="1 of 4 branches missed.">            if (!conflito &amp;&amp; inicio.isAfter(momentoAtual)) {</span>
+<span class="fc" id="L240">                horarios.add(inicio.toLocalTime());</span>
+            }
+
+<span class="fc" id="L243">            atual = atual.plusMinutes(15);</span>
+<span class="fc" id="L244">        }</span>
+
+<span class="fc" id="L246">        return horarios;</span>
+    }
+
+    // CONSULTAR AGENDAMENTOS DO CLIENTE
+
+    @Transactional(readOnly = true)
+    public List&lt;AgendamentoResponse&gt; listarMeus(Long clienteId) {
+
+<span class="fc" id="L254">        return agendamentoRepository</span>
+<span class="fc" id="L255">                .findAllByClienteIdOrderByInicioAsc(clienteId)</span>
+<span class="fc" id="L256">                .stream()</span>
+<span class="fc" id="L257">                .map(a -&gt; AgendamentoResponse.from(a, null))</span>
+<span class="fc" id="L258">                .toList();</span>
+    }
+
+    // CANCELAR AGENDAMENTO
+
+    @Transactional
+    public AgendamentoResponse cancelar(
+            Long id,
+            Long usuarioId,
+            boolean admin
+    ) {
+
+<span class="fc" id="L270">        Agendamento agendamento = agendamentoRepository</span>
+<span class="fc" id="L271">                .buscarParaAlteracao(id)</span>
+<span class="pc" id="L272">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Agendamento nao encontrado.&quot;
+                ));
+
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        if (!admin</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">                &amp;&amp; !agendamento.getClienteId().equals(usuarioId)) {</span>
+
+<span class="fc" id="L280">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Agendamento nao encontrado.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L286" title="1 of 2 branches missed.">        if (agendamento.getStatus()</span>
+                != StatusAgendamento.CONFIRMADO) {
+
+<span class="nc" id="L289">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Somente agendamentos confirmados podem ser cancelados.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L295" title="1 of 4 branches missed.">        if (!admin &amp;&amp; !agendamento.getInicio().isAfter(agora())) {</span>
+
+<span class="nc" id="L297">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Nao e permitido cancelar uma visita iniciada.&quot;
+            );
+        }
+
+<span class="fc" id="L303">        agendamento.setStatus(StatusAgendamento.CANCELADO);</span>
+<span class="fc" id="L304">        agendamento.setCanceladoEm(agora());</span>
+
+<span class="fc" id="L306">        Agendamento salvo =</span>
+<span class="fc" id="L307">                agendamentoRepository.save(agendamento);</span>
+
+<span class="fc" id="L309">        return AgendamentoResponse.from(salvo, null);</span>
+    }
+
+    // LISTAGEM ADMINISTRATIVA
+
+    @Transactional(readOnly = true)
+    public List&lt;AgendamentoResponse&gt; listarTodos(
+            LocalDate data,
+            Long carroId
+    ) {
+
+        List&lt;Agendamento&gt; agendamentos;
+
+<span class="nc bnc" id="L322" title="All 2 branches missed.">        if (data != null) {</span>
+
+<span class="nc" id="L324">            agendamentos =</span>
+<span class="nc" id="L325">                    agendamentoRepository.filtrarPorPeriodo(</span>
+                            carroId,
+<span class="nc" id="L327">                            data.atStartOfDay(),</span>
+<span class="nc" id="L328">                            data.plusDays(1).atStartOfDay()</span>
+                    );
+
+<span class="nc bnc" id="L331" title="All 2 branches missed.">        } else if (carroId != null) {</span>
+
+<span class="nc" id="L333">            agendamentos = agendamentoRepository</span>
+<span class="nc" id="L334">                    .findAllByCarroIdOrderByInicioAsc(carroId);</span>
+
+        } else {
+
+<span class="nc" id="L338">            agendamentos = agendamentoRepository</span>
+<span class="nc" id="L339">                    .findAllByOrderByInicioAsc();</span>
+        }
+
+<span class="nc" id="L342">        return agendamentos.stream()</span>
+<span class="nc" id="L343">                .map(a -&gt; AgendamentoResponse.from(</span>
+                        a,
+<span class="nc" id="L345">                        buscarNomeCliente(a.getClienteId())</span>
+                ))
+<span class="nc" id="L347">                .toList();</span>
+    }
+
+    // CONSULTAR NOME NO MODULO DE USUARIOS
+
+    private String buscarNomeCliente(Long clienteId) {
+
+        try {
+
+<span class="nc" id="L356">            return usuarioApiService.buscarNomePorId(clienteId);</span>
+
+<span class="nc" id="L358">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L360">            return &quot;Cliente #&quot; + clienteId</span>
+                    + &quot; (nome indisponivel)&quot;;
+        }
+    }
+
+    // MARCAR VISITA COMO REALIZADA
+
+    @Transactional
+    public AgendamentoResponse realizar(Long id) {
+
+<span class="fc" id="L370">        Agendamento agendamento = agendamentoRepository</span>
+<span class="fc" id="L371">                .buscarParaAlteracao(id)</span>
+<span class="pc" id="L372">                .orElseThrow(() -&gt; new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Agendamento nao encontrado.&quot;
+                ));
+
+<span class="pc bpc" id="L377" title="1 of 2 branches missed.">        if (agendamento.getStatus()</span>
+                != StatusAgendamento.CONFIRMADO) {
+
+<span class="nc" id="L380">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Agendamento nao esta confirmado.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L386" title="1 of 2 branches missed.">        if (agendamento.getFim().isAfter(agora())) {</span>
+
+<span class="fc" id="L388">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;A visita ainda nao terminou.&quot;
+            );
+        }
+
+<span class="nc" id="L394">        agendamento.setStatus(StatusAgendamento.REALIZADO);</span>
+
+<span class="nc" id="L396">        Agendamento salvo =</span>
+<span class="nc" id="L397">                agendamentoRepository.save(agendamento);</span>
+
+<span class="nc" id="L399">        return AgendamentoResponse.from(salvo, null);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

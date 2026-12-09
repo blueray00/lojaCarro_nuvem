@@ -1,0 +1,357 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AgendamentoController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.controllers</a> &gt; <span class="el_source">AgendamentoController.java</span></div><h1>AgendamentoController.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.controllers;
+
+import br.org.edu.ifrn.LojaCarro.dto.AgendamentoRequest;
+import br.org.edu.ifrn.LojaCarro.dto.AgendamentoResponse;
+import br.org.edu.ifrn.LojaCarro.services.AgendamentoService;
+import br.org.edu.ifrn.LojaCarro.services.LogService;
+
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/agendamentos&quot;)
+public class AgendamentoController {
+
+    private final AgendamentoService agendamentoService;
+    private final LogService logService;
+
+    public AgendamentoController(
+            AgendamentoService agendamentoService,
+            LogService logService
+<span class="fc" id="L30">    ) {</span>
+<span class="fc" id="L31">        this.agendamentoService = agendamentoService;</span>
+<span class="fc" id="L32">        this.logService = logService;</span>
+<span class="fc" id="L33">    }</span>
+
+    // IDENTIFICAR USUARIO PELO JWT
+
+    private Long identificarUsuario(Jwt jwt) {
+
+<span class="pc bpc" id="L39" title="1 of 2 branches missed.">        if (jwt == null) {</span>
+<span class="nc" id="L40">            throw new ResponseStatusException(</span>
+                    HttpStatus.UNAUTHORIZED,
+                    &quot;Autenticacao obrigatoria.&quot;
+            );
+        }
+
+        try {
+
+<span class="fc" id="L48">            Long id = Long.valueOf(jwt.getSubject());</span>
+
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">            if (id &lt;= 0) {</span>
+<span class="nc" id="L51">                throw new NumberFormatException();</span>
+            }
+
+<span class="fc" id="L54">            return id;</span>
+
+<span class="nc" id="L56">        } catch (NumberFormatException e) {</span>
+
+<span class="nc" id="L58">            throw new ResponseStatusException(</span>
+                    HttpStatus.UNAUTHORIZED,
+                    &quot;Usuario invalido.&quot;
+            );
+        }
+    }
+
+    // REGISTRAR FALHAS
+
+    private void registrarFalha(
+            String acao,
+            String afetado,
+            Long id,
+            RuntimeException e
+    ) {
+
+<span class="fc" id="L74">        String detalhes = &quot;Falha na operacao.&quot;;</span>
+
+<span class="pc bpc" id="L76" title="1 of 2 branches missed.">        if (e instanceof ResponseStatusException erro) {</span>
+
+<span class="fc" id="L78">            detalhes = &quot;HTTP &quot; + erro.getStatusCode().value()</span>
+<span class="fc" id="L79">                    + &quot; | &quot; + erro.getReason();</span>
+        }
+
+<span class="fc" id="L82">        logService.warn(</span>
+                acao,
+                afetado,
+                id,
+                &quot;ERRO&quot;,
+                detalhes
+        );
+<span class="fc" id="L89">    }</span>
+
+    // CONSULTAR DISPONIBILIDADE
+
+    @GetMapping(&quot;/disponibilidade&quot;)
+    public ResponseEntity&lt;List&lt;LocalTime&gt;&gt; disponibilidade(
+
+            @RequestParam Long carroId,
+
+            @RequestParam
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate data
+
+    ) {
+
+        try {
+
+<span class="nc" id="L106">            List&lt;LocalTime&gt; horarios =</span>
+<span class="nc" id="L107">                    agendamentoService.consultarDisponibilidade(</span>
+                            carroId,
+                            data
+                    );
+
+<span class="nc" id="L112">            logService.info(</span>
+                    &quot;CONSULTA_DISPONIBILIDADE&quot;,
+                    &quot;CARRO&quot;,
+                    carroId,
+                    &quot;SUCESSO&quot;,
+                    &quot;DATA: &quot; + data
+                            + &quot; | HORARIOS DISPONIVEIS: &quot;
+<span class="nc" id="L119">                            + horarios.size()</span>
+            );
+
+<span class="nc" id="L122">            return ResponseEntity.ok(horarios);</span>
+
+<span class="nc" id="L124">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L126">            registrarFalha(</span>
+                    &quot;CONSULTA_DISPONIBILIDADE&quot;,
+                    &quot;CARRO&quot;,
+                    carroId,
+                    e
+            );
+
+<span class="nc" id="L133">            throw e;</span>
+        }
+    }
+
+    // CRIAR AGENDAMENTO
+
+    @PostMapping
+    public ResponseEntity&lt;AgendamentoResponse&gt; agendar(
+
+            @AuthenticationPrincipal Jwt jwt,
+
+            @RequestBody AgendamentoRequest dados
+
+    ) {
+
+        try {
+
+<span class="fc" id="L150">            Long clienteId = identificarUsuario(jwt);</span>
+
+<span class="fc" id="L152">            AgendamentoResponse agendamento =</span>
+<span class="fc" id="L153">                    agendamentoService.agendar(clienteId, dados);</span>
+
+<span class="fc" id="L155">            logService.info(</span>
+                    &quot;AGENDAMENTO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+<span class="fc" id="L158">                    agendamento.id(),</span>
+                    &quot;SUCESSO&quot;,
+                    &quot;CLIENTE: &quot; + clienteId
+<span class="fc" id="L161">                            + &quot; | CARRO: &quot; + agendamento.carroId()</span>
+<span class="fc" id="L162">                            + &quot; | INICIO: &quot; + agendamento.inicio()</span>
+<span class="fc" id="L163">                            + &quot; | FIM: &quot; + agendamento.fim()</span>
+            );
+
+<span class="fc" id="L166">            return ResponseEntity</span>
+<span class="fc" id="L167">                    .status(HttpStatus.CREATED)</span>
+<span class="fc" id="L168">                    .body(agendamento);</span>
+
+<span class="fc" id="L170">        } catch (RuntimeException e) {</span>
+
+<span class="fc" id="L172">            registrarFalha(</span>
+                    &quot;AGENDAMENTO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+                    null,
+                    e
+            );
+
+<span class="fc" id="L179">            throw e;</span>
+        }
+    }
+
+    // CONSULTAR MEUS AGENDAMENTOS
+
+    @GetMapping(&quot;/meus&quot;)
+    public ResponseEntity&lt;List&lt;AgendamentoResponse&gt;&gt; listarMeus(
+
+            @AuthenticationPrincipal Jwt jwt
+
+    ) {
+
+        try {
+
+<span class="fc" id="L194">            Long clienteId = identificarUsuario(jwt);</span>
+
+<span class="fc" id="L196">            List&lt;AgendamentoResponse&gt; agendamentos =</span>
+<span class="fc" id="L197">                    agendamentoService.listarMeus(clienteId);</span>
+
+<span class="fc" id="L199">            logService.info(</span>
+                    &quot;LISTAGEM&quot;,
+                    &quot;AGENDAMENTOS&quot;,
+                    null,
+                    &quot;SUCESSO&quot;,
+                    &quot;CLIENTE: &quot; + clienteId
+                            + &quot; | QUANTIDADE: &quot;
+<span class="fc" id="L206">                            + agendamentos.size()</span>
+            );
+
+<span class="fc" id="L209">            return ResponseEntity.ok(agendamentos);</span>
+
+<span class="nc" id="L211">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L213">            registrarFalha(</span>
+                    &quot;LISTAGEM&quot;,
+                    &quot;AGENDAMENTOS&quot;,
+                    null,
+                    e
+            );
+
+<span class="nc" id="L220">            throw e;</span>
+        }
+    }
+
+    // CANCELAR AGENDAMENTO
+
+    @PutMapping(&quot;/{id}/cancelar&quot;)
+    public ResponseEntity&lt;AgendamentoResponse&gt; cancelar(
+
+            @PathVariable Long id,
+
+            @AuthenticationPrincipal Jwt jwt
+
+    ) {
+
+        try {
+
+<span class="fc" id="L237">            Long usuarioId = identificarUsuario(jwt);</span>
+
+<span class="fc" id="L239">            boolean admin =</span>
+<span class="fc" id="L240">                    &quot;ADMIN&quot;.equals(jwt.getClaimAsString(&quot;perfil&quot;));</span>
+
+<span class="fc" id="L242">            AgendamentoResponse agendamento =</span>
+<span class="fc" id="L243">                    agendamentoService.cancelar(</span>
+                            id,
+                            usuarioId,
+                            admin
+                    );
+
+<span class="fc" id="L249">            logService.info(</span>
+                    &quot;CANCELAMENTO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+<span class="fc" id="L254">                    &quot;STATUS: &quot; + agendamento.status()</span>
+            );
+
+<span class="fc" id="L257">            return ResponseEntity.ok(agendamento);</span>
+
+<span class="fc" id="L259">        } catch (RuntimeException e) {</span>
+
+<span class="fc" id="L261">            registrarFalha(</span>
+                    &quot;CANCELAMENTO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+                    id,
+                    e
+            );
+
+<span class="fc" id="L268">            throw e;</span>
+        }
+    }
+
+    // LISTAR TODOS - ADMINISTRADOR
+
+    @GetMapping(&quot;/admin&quot;)
+    public ResponseEntity&lt;List&lt;AgendamentoResponse&gt;&gt; listarTodos(
+
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate data,
+
+            @RequestParam(required = false)
+            Long carroId
+
+    ) {
+
+        try {
+
+<span class="nc" id="L288">            List&lt;AgendamentoResponse&gt; agendamentos =</span>
+<span class="nc" id="L289">                    agendamentoService.listarTodos(</span>
+                            data,
+                            carroId
+                    );
+
+<span class="nc" id="L294">            logService.info(</span>
+                    &quot;LISTAGEM&quot;,
+                    &quot;AGENDAMENTOS&quot;,
+                    null,
+                    &quot;SUCESSO&quot;,
+                    &quot;DATA: &quot; + data
+                            + &quot; | CARRO: &quot; + carroId
+                            + &quot; | QUANTIDADE: &quot;
+<span class="nc" id="L302">                            + agendamentos.size()</span>
+            );
+
+<span class="nc" id="L305">            return ResponseEntity.ok(agendamentos);</span>
+
+<span class="nc" id="L307">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L309">            registrarFalha(</span>
+                    &quot;LISTAGEM&quot;,
+                    &quot;AGENDAMENTOS&quot;,
+                    null,
+                    e
+            );
+
+<span class="nc" id="L316">            throw e;</span>
+        }
+    }
+
+    // MARCAR COMO REALIZADO
+
+    @PutMapping(&quot;/{id}/realizar&quot;)
+    public ResponseEntity&lt;AgendamentoResponse&gt; realizar(
+
+            @PathVariable Long id
+
+    ) {
+
+        try {
+
+<span class="nc" id="L331">            AgendamentoResponse agendamento =</span>
+<span class="nc" id="L332">                    agendamentoService.realizar(id);</span>
+
+<span class="nc" id="L334">            logService.info(</span>
+                    &quot;REALIZACAO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+<span class="nc" id="L339">                    &quot;STATUS: &quot; + agendamento.status()</span>
+            );
+
+<span class="nc" id="L342">            return ResponseEntity.ok(agendamento);</span>
+
+<span class="nc" id="L344">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L346">            registrarFalha(</span>
+                    &quot;REALIZACAO&quot;,
+                    &quot;AGENDAMENTO&quot;,
+                    id,
+                    e
+            );
+
+<span class="nc" id="L353">            throw e;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

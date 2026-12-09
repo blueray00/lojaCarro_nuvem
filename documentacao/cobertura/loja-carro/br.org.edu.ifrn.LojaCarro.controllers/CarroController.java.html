@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CarroController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.controllers</a> &gt; <span class="el_source">CarroController.java</span></div><h1>CarroController.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.controllers;
+
+import br.org.edu.ifrn.LojaCarro.model.Carro;
+import br.org.edu.ifrn.LojaCarro.model.enums.Combustivel;
+import br.org.edu.ifrn.LojaCarro.model.enums.Transmissao;
+import br.org.edu.ifrn.LojaCarro.model.enums.SituacaoVeiculo;
+import br.org.edu.ifrn.LojaCarro.services.CarroService;
+
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+@RestController
+@RequestMapping(&quot;/carro&quot;)
+public class CarroController {
+
+    private final CarroService carroService;
+
+<span class="fc" id="L29">    public CarroController(CarroService carroService) {</span>
+<span class="fc" id="L30">        this.carroService = carroService;</span>
+<span class="fc" id="L31">    }</span>
+
+    private boolean ehAdmin(Authentication authentication) {
+
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">        return authentication != null</span>
+<span class="fc" id="L36">                &amp;&amp; authentication.getAuthorities()</span>
+<span class="fc" id="L37">                .stream()</span>
+<span class="pc bpc" id="L38" title="1 of 2 branches missed.">                .anyMatch(authority -&gt;</span>
+<span class="fc" id="L39">                        &quot;ROLE_ADMIN&quot;.equals(</span>
+<span class="fc" id="L40">                                authority.getAuthority()</span>
+                        )
+                );
+    }
+
+    private boolean podeConsultar(
+            Carro carro,
+            Authentication authentication) {
+
+<span class="pc bpc" id="L49" title="1 of 2 branches missed.">        return ehAdmin(authentication)</span>
+<span class="pc bnc" id="L50" title="All 2 branches missed.">                || carro.getSituacao() == SituacaoVeiculo.DISPONIVEL;</span>
+    }
+
+    // CADASTRAR VEICULO
+
+    @PostMapping(
+            value = {&quot;&quot;, &quot;/salvar&quot;},
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity&lt;Carro&gt; salvarCarro(
+            @RequestPart(&quot;carro&quot;) Carro carro,
+            @RequestPart(value = &quot;arquivo&quot;, required = false)
+            MultipartFile arquivo
+    ) {
+
+<span class="fc" id="L65">        Carro carroSalvo = carroService.save(carro, arquivo);</span>
+
+<span class="fc" id="L67">        return ResponseEntity</span>
+<span class="fc" id="L68">                .status(HttpStatus.CREATED)</span>
+<span class="fc" id="L69">                .body(carroSalvo);</span>
+    }
+
+    // LISTAR VEICULOS
+
+    @GetMapping({&quot;&quot;, &quot;/listarCarros&quot;})
+    public ResponseEntity&lt;List&lt;Carro&gt;&gt; listarCarros(
+            Authentication authentication) {
+
+        List&lt;Carro&gt; carros;
+
+<span class="pc bpc" id="L80" title="1 of 2 branches missed.">        if (ehAdmin(authentication)) {</span>
+<span class="fc" id="L81">            carros = carroService.findAll();</span>
+        } else {
+<span class="nc" id="L83">            carros = carroService.findBySituacao(</span>
+                    SituacaoVeiculo.DISPONIVEL
+            );
+        }
+
+<span class="fc" id="L88">        return ResponseEntity.ok(carros);</span>
+    }
+
+    // CONSULTAR VEICULO POR ID
+
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Carro&gt; pesquisarCarroPorId(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+
+<span class="fc" id="L99">        Optional&lt;Carro&gt; carro = carroService.findById(id);</span>
+
+<span class="fc" id="L101">        return carro</span>
+<span class="fc" id="L102">                .filter(c -&gt; podeConsultar(c, authentication))</span>
+<span class="fc" id="L103">                .map(ResponseEntity::ok)</span>
+<span class="fc" id="L104">                .orElseGet(() -&gt;</span>
+<span class="fc" id="L105">                        ResponseEntity.notFound().build()</span>
+                );
+    }
+
+    // ATUALIZAR VEICULO
+
+    @PutMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Carro&gt; atualizarCarro(
+            @PathVariable Long id,
+            @RequestBody Carro carro
+    ) {
+
+<span class="fc" id="L117">        carro.setId(id);</span>
+
+<span class="fc" id="L119">        return ResponseEntity.ok(</span>
+<span class="fc" id="L120">                carroService.update(carro)</span>
+        );
+    }
+
+    // EXCLUSAO LOGICA
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Void&gt; deletarCarro(
+            @PathVariable Long id
+    ) {
+
+<span class="fc" id="L131">        carroService.deleteById(id);</span>
+
+<span class="fc" id="L133">        return ResponseEntity.noContent().build();</span>
+    }
+
+    // CONSULTAR POR SITUACAO
+
+    @GetMapping(&quot;/situacao/{situacao}&quot;)
+    public ResponseEntity&lt;List&lt;Carro&gt;&gt; pesquisarPorSituacao(
+            @PathVariable SituacaoVeiculo situacao,
+            Authentication authentication
+    ) {
+
+<span class="pc bpc" id="L144" title="3 of 4 branches missed.">        if (!ehAdmin(authentication)</span>
+                &amp;&amp; situacao != SituacaoVeiculo.DISPONIVEL) {
+
+<span class="nc" id="L147">            return ResponseEntity.ok(List.of());</span>
+        }
+
+<span class="fc" id="L150">        return ResponseEntity.ok(</span>
+<span class="fc" id="L151">                carroService.findBySituacao(situacao)</span>
+        );
+    }
+
+    // FILTRAR VEICULOS
+
+    @GetMapping(&quot;/filtrar&quot;)
+    public ResponseEntity&lt;List&lt;Carro&gt;&gt; filtrarCarros(
+
+            @RequestParam(required = false)
+            String marca,
+
+            @RequestParam(required = false)
+            String modelo,
+
+            @RequestParam(required = false)
+            Integer anoFabricacao,
+
+            @RequestParam(required = false)
+            Integer anoModelo,
+
+            @RequestParam(required = false)
+            String cor,
+
+            @RequestParam(required = false)
+            Integer quilometragemMaxima,
+
+            @RequestParam(required = false)
+            Combustivel combustivel,
+
+            @RequestParam(required = false)
+            Transmissao transmissao,
+
+            @RequestParam(required = false)
+            BigDecimal precoMinimo,
+
+            @RequestParam(required = false)
+            BigDecimal precoMaximo,
+
+            @RequestParam(required = false)
+            SituacaoVeiculo situacao,
+
+            Authentication authentication
+    ) {
+
+<span class="pc bpc" id="L196" title="1 of 2 branches missed.">        if (!ehAdmin(authentication)) {</span>
+
+<span class="nc bnc" id="L198" title="All 4 branches missed.">            if (situacao != null</span>
+                    &amp;&amp; situacao != SituacaoVeiculo.DISPONIVEL) {
+
+<span class="nc" id="L201">                return ResponseEntity.ok(List.of());</span>
+            }
+
+<span class="nc" id="L204">            situacao = SituacaoVeiculo.DISPONIVEL;</span>
+        }
+
+<span class="fc" id="L207">        List&lt;Carro&gt; carros = carroService.filtrar(</span>
+                marca,
+                modelo,
+                anoFabricacao,
+                anoModelo,
+                cor,
+                quilometragemMaxima,
+                combustivel,
+                transmissao,
+                precoMinimo,
+                precoMaximo,
+                situacao
+        );
+
+<span class="fc" id="L221">        return ResponseEntity.ok(carros);</span>
+    }
+
+    // ENDPOINT DE TESTE
+
+    @PostMapping(
+            value = &quot;/teste&quot;,
+            consumes = MediaType.TEXT_PLAIN_VALUE,
+            produces = MediaType.TEXT_PLAIN_VALUE
+    )
+    public ResponseEntity&lt;String&gt; bomDia(
+            @RequestBody String nome
+    ) {
+
+<span class="nc" id="L235">        return ResponseEntity.ok(</span>
+<span class="nc" id="L236">                &quot;Bom dia, &quot; + nome.trim()</span>
+        );
+    }
+
+    // UPLOAD DE FOTOGRAFIA
+
+    @PostMapping(
+            value = &quot;/{id}/fotografia&quot;,
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public ResponseEntity&lt;Carro&gt; salvarFotografia(
+            @PathVariable Long id,
+            @RequestParam(&quot;arquivo&quot;) MultipartFile arquivo
+    ) {
+
+<span class="fc" id="L251">        Carro carro = carroService.salvarFotografia(</span>
+                id,
+                arquivo
+        );
+
+<span class="fc" id="L256">        return ResponseEntity.ok(carro);</span>
+    }
+
+    // RECUPERAR FOTOGRAFIA
+
+    @GetMapping(&quot;/{id}/fotografia&quot;)
+    public ResponseEntity&lt;Resource&gt; recuperarFotografia(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+
+<span class="fc" id="L267">        Optional&lt;Carro&gt; carro = carroService.findById(id);</span>
+
+<span class="fc bfc" id="L269" title="All 2 branches covered.">        if (carro.isEmpty()</span>
+<span class="pc bpc" id="L270" title="1 of 2 branches missed.">                || !podeConsultar(carro.get(), authentication)) {</span>
+
+<span class="fc" id="L272">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Veiculo nao encontrado.&quot;
+            );
+        }
+
+<span class="fc" id="L278">        Resource fotografia =</span>
+<span class="fc" id="L279">                carroService.recuperarFotografia(id);</span>
+
+<span class="fc" id="L281">        String contentType =</span>
+<span class="fc" id="L282">                carroService.identificarContentTypeFotografia(</span>
+<span class="fc" id="L283">                        fotografia.getFilename()</span>
+                );
+
+<span class="fc" id="L286">        return ResponseEntity.ok()</span>
+<span class="fc" id="L287">                .contentType(</span>
+<span class="fc" id="L288">                        MediaType.parseMediaType(contentType)</span>
+                )
+<span class="fc" id="L290">                .header(</span>
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        &quot;inline&quot;
+                )
+<span class="fc" id="L294">                .header(</span>
+                        &quot;X-Content-Type-Options&quot;,
+                        &quot;nosniff&quot;
+                )
+<span class="fc" id="L298">                .body(fotografia);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

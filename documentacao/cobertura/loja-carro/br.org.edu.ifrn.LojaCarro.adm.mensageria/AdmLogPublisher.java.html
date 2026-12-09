@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdmLogPublisher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.adm.mensageria</a> &gt; <span class="el_source">AdmLogPublisher.java</span></div><h1>AdmLogPublisher.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.adm.mensageria;
+
+import br.org.edu.ifrn.LojaCarro.adm.eventos.ModuloEvento;
+import br.org.edu.ifrn.LojaCarro.services.LogService;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@Component
+public class AdmLogPublisher {
+
+<span class="fc" id="L27">    private static final Logger log =</span>
+<span class="fc" id="L28">            LoggerFactory.getLogger(AdmLogPublisher.class);</span>
+
+    private final RabbitTemplate rabbitTemplate;
+    private final ObjectMapper objectMapper;
+    private final LogService logService;
+    private final String fila;
+    private final String filaRespostaAdm;
+
+    public AdmLogPublisher(
+            RabbitTemplate rabbitTemplate,
+            ObjectMapper objectMapper,
+            LogService logService,
+            @Value(&quot;${app.rabbitmq.fila}&quot;) String fila,
+            @Value(&quot;${app.rabbitmq.fila-resposta-adm}&quot;)
+<span class="fc" id="L42">            String filaRespostaAdm) {</span>
+
+<span class="fc" id="L44">        this.rabbitTemplate = rabbitTemplate;</span>
+<span class="fc" id="L45">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L46">        this.logService = logService;</span>
+<span class="fc" id="L47">        this.fila = fila;</span>
+<span class="fc" id="L48">        this.filaRespostaAdm = filaRespostaAdm;</span>
+<span class="fc" id="L49">    }</span>
+
+    @TransactionalEventListener
+    public void publicar(ModuloEvento evento) {
+
+        try {
+
+<span class="nc" id="L56">            Map&lt;String, Object&gt; dados = new LinkedHashMap&lt;&gt;();</span>
+
+<span class="nc" id="L58">            dados.put(&quot;quemFez&quot;, logService.getQuemFez());</span>
+<span class="nc" id="L59">            dados.put(&quot;acao&quot;, evento.acao());</span>
+<span class="nc" id="L60">            dados.put(&quot;afetado&quot;, evento.modulo());</span>
+<span class="nc" id="L61">            dados.put(&quot;id&quot;, evento.entidadeId());</span>
+<span class="nc" id="L62">            dados.put(&quot;resultado&quot;, &quot;SUCESSO&quot;);</span>
+<span class="nc" id="L63">            dados.put(&quot;detalhes&quot;, evento.descricao());</span>
+
+<span class="nc" id="L65">            dados.put(&quot;dataHora&quot;, LocalDateTime.now(</span>
+<span class="nc" id="L66">                    ZoneId.of(&quot;America/Fortaleza&quot;)</span>
+<span class="nc" id="L67">            ).toString());</span>
+
+            // Preservar os campos do evento original
+<span class="nc" id="L70">            dados.put(&quot;eventoId&quot;, evento.eventoId());</span>
+<span class="nc" id="L71">            dados.put(&quot;modulo&quot;, evento.modulo());</span>
+<span class="nc" id="L72">            dados.put(&quot;entidadeId&quot;, evento.entidadeId());</span>
+<span class="nc" id="L73">            dados.put(&quot;descricao&quot;, evento.descricao());</span>
+<span class="nc" id="L74">            dados.put(&quot;ocorridoEm&quot;, evento.ocorridoEm());</span>
+
+<span class="nc" id="L76">            MessageBuilder builder = MessageBuilder</span>
+<span class="nc" id="L77">                    .withBody(objectMapper.writeValueAsBytes(dados));</span>
+
+<span class="nc" id="L79">            builder.setContentType(&quot;application/json&quot;);</span>
+<span class="nc" id="L80">            builder.setContentEncoding(&quot;UTF-8&quot;);</span>
+<span class="nc" id="L81">            builder.setDeliveryMode(MessageDeliveryMode.PERSISTENT);</span>
+
+<span class="nc bnc" id="L83" title="All 2 branches missed.">            if (&quot;ADM&quot;.equals(evento.modulo())) {</span>
+
+<span class="nc" id="L85">                builder.setReplyTo(filaRespostaAdm);</span>
+<span class="nc" id="L86">                builder.setCorrelationId(evento.eventoId());</span>
+            }
+
+<span class="nc" id="L89">            Message mensagem = builder.build();</span>
+
+<span class="nc" id="L91">            rabbitTemplate.send(&quot;&quot;, fila, mensagem);</span>
+
+<span class="nc" id="L93">            log.info(</span>
+                    &quot;Evento JSON enviado: modulo={} acao={} id={}&quot;,
+<span class="nc" id="L95">                    evento.modulo(),</span>
+<span class="nc" id="L96">                    evento.acao(),</span>
+<span class="nc" id="L97">                    evento.eventoId()</span>
+            );
+
+<span class="nc" id="L100">        } catch (Exception exception) {</span>
+
+<span class="nc" id="L102">            log.error(</span>
+                    &quot;Operacao salva, mas nao foi possivel publicar o evento {}&quot;,
+<span class="nc" id="L104">                    evento.eventoId(),</span>
+                    exception
+            );
+<span class="nc" id="L107">        }</span>
+<span class="nc" id="L108">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

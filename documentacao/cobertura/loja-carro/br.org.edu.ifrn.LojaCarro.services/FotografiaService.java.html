@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FotografiaService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.services</a> &gt; <span class="el_source">FotografiaService.java</span></div><h1>FotografiaService.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.services;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.Iterator;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class FotografiaService {
+
+    private static final long TAMANHO_MAXIMO =
+            5L * 1024 * 1024;
+
+    private static final int MAX_DIMENSAO = 10000;
+
+    private static final long MAX_PIXELS = 25000000L;
+
+    private final Path diretorio;
+
+    public FotografiaService(
+            @Value(&quot;${app.upload.dir:IMG}&quot;) String pasta
+<span class="fc" id="L39">    ) {</span>
+<span class="fc" id="L40">        this.diretorio = Paths.get(pasta)</span>
+<span class="fc" id="L41">                .toAbsolutePath()</span>
+<span class="fc" id="L42">                .normalize();</span>
+<span class="fc" id="L43">    }</span>
+
+    // ============================
+    // ARMAZENAR FOTOGRAFIA
+    // ============================
+
+    public String salvar(MultipartFile arquivo) {
+
+<span class="pc bpc" id="L51" title="1 of 4 branches missed.">        if (arquivo == null || arquivo.isEmpty()) {</span>
+<span class="fc" id="L52">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Nenhuma fotografia foi enviada.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L58" title="All 2 branches covered.">        if (arquivo.getSize() &gt; TAMANHO_MAXIMO) {</span>
+<span class="fc" id="L59">            throw new ResponseStatusException(</span>
+                    HttpStatus.PAYLOAD_TOO_LARGE,
+                    &quot;A fotografia deve ter no maximo 5 MB.&quot;
+            );
+        }
+
+        try {
+
+<span class="fc" id="L67">            byte[] dados = arquivo.getBytes();</span>
+
+<span class="fc" id="L69">            String extensao = identificarFormato(dados);</span>
+
+<span class="fc" id="L71">            validarExtensao(</span>
+<span class="fc" id="L72">                    arquivo.getOriginalFilename(),</span>
+                    extensao
+            );
+
+            // Valida a integridade antes de salvar
+<span class="fc" id="L77">            validarIntegridadeImagem(dados);</span>
+
+            String nomeArquivo =
+<span class="fc" id="L80">                    UUID.randomUUID() + &quot;.&quot; + extensao;</span>
+
+<span class="fc" id="L82">            Files.createDirectories(diretorio);</span>
+
+<span class="fc" id="L84">            Path destino = resolverCaminho(nomeArquivo);</span>
+
+<span class="fc" id="L86">            Files.write(</span>
+                    destino,
+                    dados,
+                    StandardOpenOption.CREATE_NEW
+            );
+
+<span class="fc" id="L92">            return nomeArquivo;</span>
+
+<span class="nc" id="L94">        } catch (IOException e) {</span>
+
+<span class="nc" id="L96">            throw new ResponseStatusException(</span>
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    &quot;Nao foi possivel armazenar a fotografia.&quot;,
+                    e
+            );
+        }
+    }
+
+    // ============================
+    // RECUPERAR FOTOGRAFIA
+    // ============================
+
+    public Resource recuperar(String nomeArquivo) {
+
+        try {
+
+<span class="fc" id="L112">            Path caminho = resolverCaminho(nomeArquivo);</span>
+
+<span class="fc bfc" id="L114" title="All 2 branches covered.">            if (!Files.isRegularFile(caminho)) {</span>
+<span class="fc" id="L115">                throw new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Fotografia nao encontrada.&quot;
+                );
+            }
+
+<span class="fc" id="L121">            Resource recurso =</span>
+<span class="fc" id="L122">                    new UrlResource(caminho.toUri());</span>
+
+<span class="pc bpc" id="L124" title="2 of 4 branches missed.">            if (!recurso.exists() || !recurso.isReadable()) {</span>
+<span class="nc" id="L125">                throw new ResponseStatusException(</span>
+                        HttpStatus.NOT_FOUND,
+                        &quot;Fotografia nao encontrada.&quot;
+                );
+            }
+
+<span class="fc" id="L131">            return recurso;</span>
+
+<span class="nc" id="L133">        } catch (IOException e) {</span>
+
+<span class="nc" id="L135">            throw new ResponseStatusException(</span>
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    &quot;Erro ao recuperar a fotografia.&quot;,
+                    e
+            );
+        }
+    }
+
+    // ============================
+    // EXCLUIR ARQUIVO
+    // ============================
+
+    public void excluir(String nomeArquivo) {
+
+<span class="pc bpc" id="L149" title="1 of 4 branches missed.">        if (nomeArquivo == null || nomeArquivo.isBlank()) {</span>
+<span class="fc" id="L150">            return;</span>
+        }
+
+        try {
+
+<span class="fc" id="L155">            Files.deleteIfExists(</span>
+<span class="fc" id="L156">                    resolverCaminho(nomeArquivo)</span>
+            );
+
+<span class="nc" id="L159">        } catch (IOException e) {</span>
+
+<span class="nc" id="L161">            throw new ResponseStatusException(</span>
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    &quot;Erro ao excluir a fotografia.&quot;,
+                    e
+            );
+<span class="fc" id="L166">        }</span>
+<span class="fc" id="L167">    }</span>
+
+    // ============================
+    // VALIDAR CAMINHO
+    // ============================
+
+    private Path resolverCaminho(String nomeArquivo) {
+
+<span class="pc bpc" id="L175" title="1 of 2 branches missed.">        if (nomeArquivo == null</span>
+<span class="fc bfc" id="L176" title="All 2 branches covered.">                || !nomeArquivo.matches(</span>
+                &quot;[a-f0-9-]{36}\\.(jpg|png|webp)&quot;
+        )) {
+
+<span class="fc" id="L180">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Nome de fotografia invalido.&quot;
+            );
+        }
+
+<span class="fc" id="L186">        Path caminho = diretorio.resolve(nomeArquivo)</span>
+<span class="fc" id="L187">                .normalize();</span>
+
+<span class="pc bpc" id="L189" title="1 of 2 branches missed.">        if (!caminho.startsWith(diretorio)) {</span>
+
+<span class="nc" id="L191">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Caminho de arquivo invalido.&quot;
+            );
+        }
+
+<span class="fc" id="L197">        return caminho;</span>
+    }
+
+    // ============================
+    // IDENTIFICAR FORMATO
+    // ============================
+
+    private String identificarFormato(byte[] dados) {
+
+        // JPEG
+<span class="pc bpc" id="L207" title="3 of 8 branches missed.">        if (dados.length &gt;= 4</span>
+                &amp;&amp; (dados[0] &amp; 0xFF) == 0xFF
+                &amp;&amp; (dados[1] &amp; 0xFF) == 0xD8
+                &amp;&amp; (dados[2] &amp; 0xFF) == 0xFF) {
+
+<span class="fc" id="L212">            return &quot;jpg&quot;;</span>
+        }
+
+        // PNG
+<span class="pc bpc" id="L216" title="8 of 18 branches missed.">        if (dados.length &gt;= 8</span>
+                &amp;&amp; (dados[0] &amp; 0xFF) == 0x89
+                &amp;&amp; dados[1] == 0x50
+                &amp;&amp; dados[2] == 0x4E
+                &amp;&amp; dados[3] == 0x47
+                &amp;&amp; dados[4] == 0x0D
+                &amp;&amp; dados[5] == 0x0A
+                &amp;&amp; dados[6] == 0x1A
+                &amp;&amp; dados[7] == 0x0A) {
+
+<span class="fc" id="L226">            return &quot;png&quot;;</span>
+        }
+
+        // WebP
+<span class="pc bpc" id="L230" title="16 of 18 branches missed.">        if (dados.length &gt;= 12</span>
+                &amp;&amp; dados[0] == 'R'
+                &amp;&amp; dados[1] == 'I'
+                &amp;&amp; dados[2] == 'F'
+                &amp;&amp; dados[3] == 'F'
+                &amp;&amp; dados[8] == 'W'
+                &amp;&amp; dados[9] == 'E'
+                &amp;&amp; dados[10] == 'B'
+                &amp;&amp; dados[11] == 'P') {
+
+<span class="nc" id="L240">            return &quot;webp&quot;;</span>
+        }
+
+<span class="fc" id="L243">        throw new ResponseStatusException(</span>
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                &quot;Formato invalido. Utilize JPG, JPEG, PNG ou WebP.&quot;
+        );
+    }
+
+    // ============================
+    // VALIDAR EXTENSAO
+    // ============================
+
+    private void validarExtensao(
+            String nomeOriginal,
+            String formato
+    ) {
+
+<span class="pc bpc" id="L258" title="1 of 2 branches missed.">        if (nomeOriginal == null) {</span>
+
+<span class="nc" id="L260">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;Nome de arquivo invalido.&quot;
+            );
+        }
+
+<span class="fc" id="L266">        String nome =</span>
+<span class="fc" id="L267">                nomeOriginal.toLowerCase(Locale.ROOT);</span>
+
+<span class="pc bpc" id="L269" title="2 of 4 branches missed.">        boolean valido = switch (formato) {</span>
+
+            case &quot;jpg&quot; -&gt;
+<span class="pc bpc" id="L272" title="1 of 2 branches missed.">                    nome.endsWith(&quot;.jpg&quot;)</span>
+<span class="pc bpc" id="L273" title="1 of 2 branches missed.">                            || nome.endsWith(&quot;.jpeg&quot;);</span>
+
+            case &quot;png&quot; -&gt;
+<span class="fc" id="L276">                    nome.endsWith(&quot;.png&quot;);</span>
+
+            case &quot;webp&quot; -&gt;
+<span class="nc" id="L279">                    nome.endsWith(&quot;.webp&quot;);</span>
+
+<span class="pc" id="L281">            default -&gt; false;</span>
+        };
+
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (!valido) {</span>
+
+<span class="fc" id="L286">            throw new ResponseStatusException(</span>
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    &quot;A extensao nao corresponde ao formato da imagem.&quot;
+            );
+        }
+<span class="fc" id="L291">    }</span>
+
+    // ============================
+    // VALIDAR INTEGRIDADE DA IMAGEM
+    // ============================
+
+    private void validarIntegridadeImagem(byte[] conteudo) {
+
+<span class="fc" id="L299">        try (ImageInputStream entrada =</span>
+<span class="fc" id="L300">                     ImageIO.createImageInputStream(</span>
+                             new ByteArrayInputStream(conteudo)
+                     )) {
+
+<span class="pc bpc" id="L304" title="1 of 2 branches missed.">            if (entrada == null) {</span>
+
+<span class="nc" id="L306">                throw new ResponseStatusException(</span>
+                        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        &quot;Nao foi possivel ler a imagem.&quot;
+                );
+            }
+
+<span class="fc" id="L312">            Iterator&lt;ImageReader&gt; leitores =</span>
+<span class="fc" id="L313">                    ImageIO.getImageReaders(entrada);</span>
+
+<span class="pc bpc" id="L315" title="1 of 2 branches missed.">            if (!leitores.hasNext()) {</span>
+
+<span class="nc" id="L317">                throw new ResponseStatusException(</span>
+                        HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        &quot;Imagem invalida ou corrompida.&quot;
+                );
+            }
+
+<span class="fc" id="L323">            ImageReader leitor = leitores.next();</span>
+
+            try {
+
+<span class="fc" id="L327">                leitor.setInput(entrada, true, true);</span>
+
+<span class="fc" id="L329">                int largura = leitor.getWidth(0);</span>
+<span class="fc" id="L330">                int altura = leitor.getHeight(0);</span>
+
+<span class="pc bpc" id="L332" title="5 of 10 branches missed.">                if (largura &lt;= 0</span>
+                        || altura &lt;= 0
+                        || largura &gt; MAX_DIMENSAO
+                        || altura &gt; MAX_DIMENSAO
+                        || (long) largura * altura &gt; MAX_PIXELS) {
+
+<span class="nc" id="L338">                    throw new ResponseStatusException(</span>
+                            HttpStatus.BAD_REQUEST,
+                            &quot;A resolucao da imagem excede o limite permitido.&quot;
+                    );
+                }
+
+<span class="pc bpc" id="L344" title="1 of 2 branches missed.">                if (leitor.read(0) == null) {</span>
+
+<span class="nc" id="L346">                    throw new ResponseStatusException(</span>
+                            HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                            &quot;Imagem invalida ou corrompida.&quot;
+                    );
+                }
+
+            } finally {
+
+<span class="fc" id="L354">                leitor.dispose();</span>
+            }
+
+<span class="fc" id="L357">        } catch (IOException | IllegalArgumentException e) {</span>
+
+<span class="fc" id="L359">            throw new ResponseStatusException(</span>
+                    HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    &quot;Imagem invalida ou corrompida.&quot;,
+                    e
+            );
+<span class="fc" id="L364">        }</span>
+<span class="fc" id="L365">    }</span>
+
+    // ============================
+    // IDENTIFICAR CONTENT TYPE
+    // ============================
+
+    public String identificarContentType(String nomeArquivo) {
+
+<span class="fc bfc" id="L373" title="All 2 branches covered.">        if (nomeArquivo.endsWith(&quot;.jpg&quot;)) {</span>
+<span class="fc" id="L374">            return &quot;image/jpeg&quot;;</span>
+        }
+
+<span class="fc bfc" id="L377" title="All 2 branches covered.">        if (nomeArquivo.endsWith(&quot;.png&quot;)) {</span>
+<span class="fc" id="L378">            return &quot;image/png&quot;;</span>
+        }
+
+<span class="pc bpc" id="L381" title="1 of 2 branches missed.">        if (nomeArquivo.endsWith(&quot;.webp&quot;)) {</span>
+<span class="fc" id="L382">            return &quot;image/webp&quot;;</span>
+        }
+
+<span class="nc" id="L385">        throw new ResponseStatusException(</span>
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                &quot;Formato de imagem nao suportado.&quot;
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

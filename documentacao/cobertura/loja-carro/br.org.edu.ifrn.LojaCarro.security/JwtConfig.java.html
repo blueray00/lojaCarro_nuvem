@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>JwtConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.security</a> &gt; <span class="el_source">JwtConfig.java</span></div><h1>JwtConfig.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.security;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.util.Base64;
+
+@Configuration
+<span class="fc" id="L16">public class JwtConfig {</span>
+
+    @Bean
+    public JwtDecoder jwtDecoder(
+            @Value(&quot;${app.jwt.secret}&quot;) String segredo,
+            @Value(&quot;${app.jwt.issuer}&quot;) String emissor) {
+
+<span class="fc" id="L23">        byte[] chave = Base64.getDecoder().decode(segredo);</span>
+
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        if (chave.length &lt; 32) {</span>
+<span class="nc" id="L26">            throw new IllegalStateException(</span>
+                    &quot;A chave JWT deve possuir pelo menos 32 bytes.&quot;
+            );
+        }
+
+<span class="fc" id="L31">        SecretKey secretKey = new SecretKeySpec(</span>
+                chave,
+                &quot;HmacSHA256&quot;
+        );
+
+<span class="fc" id="L36">        NimbusJwtDecoder decoder = NimbusJwtDecoder</span>
+<span class="fc" id="L37">                .withSecretKey(secretKey)</span>
+<span class="fc" id="L38">                .macAlgorithm(MacAlgorithm.HS256)</span>
+<span class="fc" id="L39">                .build();</span>
+
+<span class="fc" id="L41">        decoder.setJwtValidator(</span>
+<span class="fc" id="L42">                JwtValidators.createDefaultWithIssuer(emissor)</span>
+        );
+
+<span class="fc" id="L45">        return decoder;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

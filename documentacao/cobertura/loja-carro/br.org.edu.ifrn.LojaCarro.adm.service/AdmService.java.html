@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdmService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.adm.service</a> &gt; <span class="el_source">AdmService.java</span></div><h1>AdmService.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.adm.service;
+
+import br.org.edu.ifrn.LojaCarro.adm.dto.OperacaoAdmRequest;
+import br.org.edu.ifrn.LojaCarro.adm.dto.OperacaoAdmResponse;
+
+import br.org.edu.ifrn.LojaCarro.adm.eventos.ModuloEvento;
+
+import br.org.edu.ifrn.LojaCarro.adm.exception.DadosOperacaoAdmInvalidosException;
+import br.org.edu.ifrn.LojaCarro.adm.exception.OperacaoAdmNaoEncontradaException;
+
+import br.org.edu.ifrn.LojaCarro.adm.model.OperacaoAdm;
+import br.org.edu.ifrn.LojaCarro.adm.repository.OperacaoAdmRepository;
+
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class AdmService {
+
+    private final OperacaoAdmRepository operacaoAdmRepository;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public AdmService(
+            OperacaoAdmRepository operacaoAdmRepository,
+<span class="fc" id="L31">            ApplicationEventPublisher eventPublisher) {</span>
+
+<span class="fc" id="L33">        this.operacaoAdmRepository = operacaoAdmRepository;</span>
+<span class="fc" id="L34">        this.eventPublisher = eventPublisher;</span>
+<span class="fc" id="L35">    }</span>
+
+    public String verificarAcesso() {
+<span class="nc" id="L38">        return &quot;Módulo ADM funcionando!&quot;;</span>
+    }
+
+    @Transactional
+    public OperacaoAdmResponse registrarOperacao(OperacaoAdmRequest request) {
+
+<span class="nc" id="L44">        validarOperacao(request);</span>
+
+<span class="nc" id="L46">        String eventoId = UUID.randomUUID().toString();</span>
+
+<span class="nc" id="L48">        OperacaoAdm operacao = new OperacaoAdm(</span>
+                eventoId,
+<span class="nc" id="L50">                request.usuarioId(),</span>
+<span class="nc" id="L51">                request.modulo().trim(),</span>
+<span class="nc" id="L52">                request.acao().trim(),</span>
+<span class="nc" id="L53">                request.descricao().trim(),</span>
+                &quot;AGUARDANDO_RESPOSTA&quot;,
+<span class="nc" id="L55">                LocalDateTime.now()</span>
+        );
+
+<span class="nc" id="L58">        OperacaoAdm operacaoSalva =</span>
+<span class="nc" id="L59">                operacaoAdmRepository.save(operacao);</span>
+
+<span class="nc" id="L61">        ModuloEvento evento = new ModuloEvento(</span>
+<span class="nc" id="L62">                operacaoSalva.getEventoId(),</span>
+                &quot;ADM&quot;,
+                &quot;ADM_OPERACAO_REGISTRADA&quot;,
+<span class="nc" id="L65">                operacaoSalva.getId(),</span>
+<span class="nc" id="L66">                operacaoSalva.getDescricao(),</span>
+<span class="nc" id="L67">                Instant.now().toString()</span>
+        );
+
+<span class="nc" id="L70">        eventPublisher.publishEvent(evento);</span>
+
+<span class="nc" id="L72">        return converterParaResponse(operacaoSalva);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;OperacaoAdmResponse&gt; listarOperacoes() {
+
+<span class="nc" id="L78">        return operacaoAdmRepository.findAllByOrderByDataHoraDesc()</span>
+<span class="nc" id="L79">                .stream()</span>
+<span class="nc" id="L80">                .map(this::converterParaResponse)</span>
+<span class="nc" id="L81">                .toList();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public OperacaoAdmResponse buscarOperacaoPorId(Long id) {
+
+<span class="nc" id="L87">        OperacaoAdm operacao = operacaoAdmRepository.findById(id)</span>
+<span class="nc" id="L88">                .orElseThrow(() -&gt; new OperacaoAdmNaoEncontradaException(</span>
+                        &quot;Operação administrativa não encontrada.&quot;
+                ));
+
+<span class="nc" id="L92">        return converterParaResponse(operacao);</span>
+    }
+
+    @Transactional
+    public void confirmar(String eventoId) {
+
+<span class="nc" id="L98">        operacaoAdmRepository.findByEventoId(eventoId)</span>
+<span class="nc" id="L99">                .ifPresent(OperacaoAdm::confirmar);</span>
+<span class="nc" id="L100">    }</span>
+
+    private void validarOperacao(OperacaoAdmRequest request) {
+
+<span class="nc bnc" id="L104" title="All 2 branches missed.">        if (request == null) {</span>
+<span class="nc" id="L105">            throw new DadosOperacaoAdmInvalidosException(</span>
+                    &quot;Os dados da operação devem ser informados.&quot;
+            );
+        }
+
+<span class="nc bnc" id="L110" title="All 4 branches missed.">        if (request.usuarioId() == null || request.usuarioId() &lt;= 0) {</span>
+<span class="nc" id="L111">            throw new DadosOperacaoAdmInvalidosException(</span>
+                    &quot;Informe um ID de usuário válido.&quot;
+            );
+        }
+
+<span class="nc bnc" id="L116" title="All 4 branches missed.">        if (request.modulo() == null || request.modulo().isBlank()) {</span>
+<span class="nc" id="L117">            throw new DadosOperacaoAdmInvalidosException(</span>
+                    &quot;Informe o módulo da operação.&quot;
+            );
+        }
+
+<span class="nc bnc" id="L122" title="All 4 branches missed.">        if (request.acao() == null || request.acao().isBlank()) {</span>
+<span class="nc" id="L123">            throw new DadosOperacaoAdmInvalidosException(</span>
+                    &quot;Informe a ação realizada.&quot;
+            );
+        }
+
+<span class="nc bnc" id="L128" title="All 4 branches missed.">        if (request.descricao() == null || request.descricao().isBlank()) {</span>
+<span class="nc" id="L129">            throw new DadosOperacaoAdmInvalidosException(</span>
+                    &quot;Informe a descrição da operação.&quot;
+            );
+        }
+<span class="nc" id="L133">    }</span>
+
+    private OperacaoAdmResponse converterParaResponse(OperacaoAdm operacao) {
+
+<span class="nc" id="L137">        return new OperacaoAdmResponse(</span>
+<span class="nc" id="L138">                operacao.getId(),</span>
+<span class="nc" id="L139">                operacao.getUsuarioId(),</span>
+<span class="nc" id="L140">                operacao.getModulo(),</span>
+<span class="nc" id="L141">                operacao.getAcao(),</span>
+<span class="nc" id="L142">                operacao.getDescricao(),</span>
+<span class="nc" id="L143">                operacao.getStatus(),</span>
+<span class="nc" id="L144">                operacao.getDataHora()</span>
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

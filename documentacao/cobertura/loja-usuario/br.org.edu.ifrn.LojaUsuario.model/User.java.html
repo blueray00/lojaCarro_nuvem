@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>User.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-usuario</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaUsuario.model</a> &gt; <span class="el_source">User.java</span></div><h1>User.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaUsuario.model;
+
+import br.org.edu.ifrn.LojaUsuario.model.enums.Perfil;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = &quot;usuarios&quot;)
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 150)
+    private String nome;
+
+    private String cargo;
+
+    @Column(nullable = false, unique = true, length = 254)
+    private String email;
+
+    @JsonIgnore
+    @Column(nullable = false, length = 255)
+    private String senha;
+
+<span class="pc" id="L27">    @Enumerated(EnumType.STRING)</span>
+    @Column(nullable = false, length = 20)
+    private Perfil perfil = Perfil.CLIENTE;
+
+<span class="fc" id="L31">    public User() {</span>
+<span class="fc" id="L32">    }</span>
+
+<span class="nc" id="L34">    public User(String nome, String cargo) {</span>
+<span class="nc" id="L35">        this.nome = nome;</span>
+<span class="nc" id="L36">        this.cargo = cargo;</span>
+<span class="nc" id="L37">    }</span>
+
+    public Long getId() {
+<span class="fc" id="L40">        return id;</span>
+    }
+
+    public void setId(Long id) {
+<span class="fc" id="L44">        this.id = id;</span>
+<span class="fc" id="L45">    }</span>
+
+    public String getNome() {
+<span class="fc" id="L48">        return nome;</span>
+    }
+
+    public void setNome(String nome) {
+<span class="fc" id="L52">        this.nome = nome;</span>
+<span class="fc" id="L53">    }</span>
+
+    public String getCargo() {
+<span class="fc" id="L56">        return cargo;</span>
+    }
+
+    public void setCargo(String cargo) {
+<span class="fc" id="L60">        this.cargo = cargo;</span>
+<span class="fc" id="L61">    }</span>
+
+    public String getEmail() {
+<span class="fc" id="L64">        return email;</span>
+    }
+
+    public void setEmail(String email) {
+<span class="fc" id="L68">        this.email = email;</span>
+<span class="fc" id="L69">    }</span>
+
+    public String getSenha() {
+<span class="fc" id="L72">        return senha;</span>
+    }
+
+    public void setSenha(String senha) {
+<span class="fc" id="L76">        this.senha = senha;</span>
+<span class="fc" id="L77">    }</span>
+
+    public Perfil getPerfil() {
+<span class="fc" id="L80">        return perfil;</span>
+    }
+
+    public void setPerfil(Perfil perfil) {
+<span class="fc" id="L84">        this.perfil = perfil;</span>
+<span class="fc" id="L85">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

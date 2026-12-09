@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-usuario</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaUsuario.controllers</a> &gt; <span class="el_source">AuthController.java</span></div><h1>AuthController.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaUsuario.controllers;
+
+import br.org.edu.ifrn.LojaUsuario.dto.CadastroRequest;
+import br.org.edu.ifrn.LojaUsuario.dto.LoginRequest;
+import br.org.edu.ifrn.LojaUsuario.dto.LoginResponse;
+import br.org.edu.ifrn.LojaUsuario.dto.UsuarioResponse;
+import br.org.edu.ifrn.LojaUsuario.model.User;
+import br.org.edu.ifrn.LojaUsuario.services.AuthService;
+import br.org.edu.ifrn.LojaUsuario.services.UserService;
+import br.org.edu.ifrn.LojaUsuario.mensageria.UsuarioLogPublisher;
+
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping(&quot;/auth&quot;)
+public class AuthController {
+
+    private final UserService service;
+    private final AuthService authService;
+    private final UsuarioLogPublisher logPublisher;
+
+    public AuthController(
+            UserService service,
+            AuthService authService,
+<span class="fc" id="L29">            UsuarioLogPublisher logPublisher) {</span>
+
+<span class="fc" id="L31">        this.service = service;</span>
+<span class="fc" id="L32">        this.authService = authService;</span>
+<span class="fc" id="L33">        this.logPublisher = logPublisher;</span>
+<span class="fc" id="L34">    }</span>
+
+    @PostMapping(&quot;/cadastro&quot;)
+    public ResponseEntity&lt;UsuarioResponse&gt; cadastrar(
+            @Valid @RequestBody CadastroRequest dados) {
+
+        try {
+
+<span class="fc" id="L42">            User usuario = service.cadastrar(dados);</span>
+
+<span class="fc" id="L44">            URI location = URI.create(</span>
+<span class="fc" id="L45">                    &quot;/usuarios/&quot; + usuario.getId()</span>
+            );
+
+<span class="fc" id="L48">            logPublisher.enviarLog(</span>
+                    &quot;ANONIMO&quot;,
+                    &quot;CADASTRO_USUARIO&quot;,
+                    &quot;USUARIO&quot;,
+<span class="fc" id="L52">                    usuario.getId(),</span>
+                    &quot;SUCESSO&quot;,
+                    &quot;Conta de cliente cadastrada.&quot;
+            );
+
+<span class="fc" id="L57">            return ResponseEntity</span>
+<span class="fc" id="L58">                    .created(location)</span>
+<span class="fc" id="L59">                    .body(UsuarioResponse.from(usuario));</span>
+
+<span class="nc" id="L61">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L63">            logPublisher.enviarLog(</span>
+                    &quot;ANONIMO&quot;,
+                    &quot;CADASTRO_USUARIO&quot;,
+                    &quot;USUARIO&quot;,
+                    null,
+                    &quot;ERRO&quot;,
+                    &quot;Falha no cadastro de usuario.&quot;
+            );
+
+<span class="nc" id="L72">            throw e;</span>
+        }
+    }
+
+    @PostMapping(&quot;/login&quot;)
+    public ResponseEntity&lt;LoginResponse&gt; login(
+            @Valid @RequestBody LoginRequest dados) {
+
+        try {
+
+<span class="fc" id="L82">            LoginResponse resposta = authService.login(dados);</span>
+
+<span class="fc" id="L84">            UsuarioResponse usuario = resposta.usuario();</span>
+
+<span class="fc" id="L86">            String quemFez =</span>
+<span class="fc" id="L87">                    usuario.perfil() + &quot; #&quot; + usuario.id();</span>
+
+<span class="fc" id="L89">            logPublisher.enviarLog(</span>
+                    quemFez,
+                    &quot;LOGIN&quot;,
+                    &quot;USUARIO&quot;,
+<span class="fc" id="L93">                    usuario.id(),</span>
+                    &quot;SUCESSO&quot;,
+                    &quot;Autenticacao realizada com sucesso.&quot;
+            );
+
+<span class="fc" id="L98">            return ResponseEntity.ok(resposta);</span>
+
+<span class="fc" id="L100">        } catch (RuntimeException e) {</span>
+
+<span class="fc" id="L102">            logPublisher.enviarLog(</span>
+                    &quot;ANONIMO&quot;,
+                    &quot;LOGIN&quot;,
+                    &quot;USUARIO&quot;,
+                    null,
+                    &quot;ERRO&quot;,
+                    &quot;Falha na autenticacao.&quot;
+            );
+
+<span class="fc" id="L111">            throw e;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

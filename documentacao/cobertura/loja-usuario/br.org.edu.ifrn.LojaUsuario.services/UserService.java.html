@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-usuario</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaUsuario.services</a> &gt; <span class="el_source">UserService.java</span></div><h1>UserService.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaUsuario.services;
+
+import br.org.edu.ifrn.LojaUsuario.dto.AtualizacaoUsuarioRequest;
+import br.org.edu.ifrn.LojaUsuario.dto.CadastroRequest;
+import br.org.edu.ifrn.LojaUsuario.model.User;
+import br.org.edu.ifrn.LojaUsuario.model.enums.Perfil;
+import br.org.edu.ifrn.LojaUsuario.repository.UserRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+
+@Service
+public class UserService {
+
+    private final UserRepository repository;
+    private final PasswordEncoder passwordEncoder;
+
+    public UserService(
+            UserRepository repository,
+<span class="fc" id="L28">            PasswordEncoder passwordEncoder) {</span>
+
+<span class="fc" id="L30">        this.repository = repository;</span>
+<span class="fc" id="L31">        this.passwordEncoder = passwordEncoder;</span>
+<span class="fc" id="L32">    }</span>
+
+    @Transactional
+    public User cadastrar(CadastroRequest dados) {
+
+<span class="fc" id="L37">        String nome = dados.nome().trim();</span>
+
+<span class="fc" id="L39">        String email = dados.email()</span>
+<span class="fc" id="L40">                .trim()</span>
+<span class="fc" id="L41">                .toLowerCase(Locale.ROOT);</span>
+
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (dados.senha().getBytes(StandardCharsets.UTF_8).length &gt; 72) {</span>
+<span class="fc" id="L44">            throw new ResponseStatusException(</span>
+                    HttpStatus.BAD_REQUEST,
+                    &quot;A senha deve possuir no maximo 72 bytes.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L50" title="All 2 branches covered.">        if (repository.existsByEmailIgnoreCase(email)) {</span>
+<span class="fc" id="L51">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;E-mail ja cadastrado.&quot;
+            );
+        }
+
+<span class="fc" id="L57">        User usuario = new User();</span>
+
+<span class="fc" id="L59">        usuario.setNome(nome);</span>
+<span class="fc" id="L60">        usuario.setEmail(email);</span>
+<span class="fc" id="L61">        usuario.setSenha(passwordEncoder.encode(dados.senha()));</span>
+<span class="fc" id="L62">        usuario.setPerfil(Perfil.CLIENTE);</span>
+<span class="fc" id="L63">        usuario.setCargo(&quot;CLIENTE&quot;);</span>
+
+        try {
+<span class="fc" id="L66">            return repository.saveAndFlush(usuario);</span>
+
+<span class="fc" id="L68">        } catch (DataIntegrityViolationException e) {</span>
+<span class="fc" id="L69">            throw new ResponseStatusException(</span>
+                    HttpStatus.CONFLICT,
+                    &quot;Nao foi possivel cadastrar o usuario.&quot;
+            );
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public List&lt;User&gt; listar() {
+<span class="nc" id="L78">        return repository.findAll();</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Optional&lt;User&gt; buscarPorId(Long id) {
+<span class="fc" id="L83">        return repository.findById(id);</span>
+    }
+
+    @Transactional(readOnly = true)
+    public Optional&lt;User&gt; buscarPorEmail(String email) {
+<span class="nc" id="L88">        return repository.findByEmailIgnoreCase(email.trim());</span>
+    }
+
+    @Transactional
+    public User atualizar(Long id, AtualizacaoUsuarioRequest dados) {
+
+<span class="nc" id="L94">        Optional&lt;User&gt; usuarioExistente = repository.findById(id);</span>
+
+<span class="nc bnc" id="L96" title="All 2 branches missed.">        if (usuarioExistente.isEmpty()) {</span>
+<span class="nc" id="L97">            return null;</span>
+        }
+
+<span class="nc" id="L100">        User usuario = usuarioExistente.get();</span>
+
+<span class="nc" id="L102">        usuario.setNome(dados.nome().trim());</span>
+
+<span class="nc" id="L104">        return repository.save(usuario);</span>
+    }
+
+    @Transactional
+    public boolean excluir(Long id) {
+
+<span class="nc bnc" id="L110" title="All 2 branches missed.">        if (!repository.existsById(id)) {</span>
+<span class="nc" id="L111">            return false;</span>
+        }
+
+<span class="nc" id="L114">        repository.deleteById(id);</span>
+
+<span class="nc" id="L116">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

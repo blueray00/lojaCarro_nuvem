@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AdmRespostaConsumer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.adm.mensageria</a> &gt; <span class="el_source">AdmRespostaConsumer.java</span></div><h1>AdmRespostaConsumer.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.adm.mensageria;
+
+import br.org.edu.ifrn.LojaCarro.adm.eventos.AdmResposta;
+import br.org.edu.ifrn.LojaCarro.adm.service.AdmService;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
+import org.springframework.stereotype.Component;
+
+@Component
+public class AdmRespostaConsumer {
+
+<span class="fc" id="L18">    private static final Logger log =</span>
+<span class="fc" id="L19">            LoggerFactory.getLogger(AdmRespostaConsumer.class);</span>
+
+    private final AdmService admService;
+    private final ObjectMapper objectMapper;
+
+    public AdmRespostaConsumer(
+            AdmService admService,
+<span class="fc" id="L26">            ObjectMapper objectMapper) {</span>
+
+<span class="fc" id="L28">        this.admService = admService;</span>
+<span class="fc" id="L29">        this.objectMapper = objectMapper;</span>
+<span class="fc" id="L30">    }</span>
+
+    @RabbitListener(queues = &quot;${app.rabbitmq.fila-resposta-adm}&quot;)
+    public void receber(String json) throws JsonProcessingException {
+
+<span class="nc" id="L35">        AdmResposta resposta =</span>
+<span class="nc" id="L36">                objectMapper.readValue(json, AdmResposta.class);</span>
+
+<span class="nc bnc" id="L38" title="All 2 branches missed.">        if (&quot;CONFIRMADO&quot;.equals(resposta.status())) {</span>
+
+<span class="nc" id="L40">            admService.confirmar(resposta.eventoId());</span>
+
+<span class="nc" id="L42">            log.info(</span>
+                    &quot;ADM recebeu resposta: evento={} status={}&quot;,
+<span class="nc" id="L44">                    resposta.eventoId(),</span>
+<span class="nc" id="L45">                    resposta.status()</span>
+            );
+        }
+<span class="nc" id="L48">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

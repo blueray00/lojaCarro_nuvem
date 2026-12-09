@@ -1,0 +1,749 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CarroService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-carro-app</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaCarro.services</a> &gt; <span class="el_source">CarroService.java</span></div><h1>CarroService.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaCarro.services;
+
+import br.org.edu.ifrn.LojaCarro.CarroException;
+import br.org.edu.ifrn.LojaCarro.model.Carro;
+import br.org.edu.ifrn.LojaCarro.model.enums.SituacaoVeiculo;
+import br.org.edu.ifrn.LojaCarro.repository.CarroRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import br.org.edu.ifrn.LojaCarro.model.enums.Combustivel;
+import br.org.edu.ifrn.LojaCarro.model.enums.Transmissao;
+import br.org.edu.ifrn.LojaCarro.repository.specification.CarroSpecification;
+
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+import br.org.edu.ifrn.LojaCarro.exception.VeiculoNaoEncontradoException;
+
+@Service
+public class CarroService {
+
+    private final CarroRepository carroRepository;
+    private final LogService logService;
+    private final FotografiaService fotografiaService;
+
+    public CarroService(
+            CarroRepository carroRepository,
+            LogService logService,
+            FotografiaService fotografiaService
+<span class="fc" id="L40">    ) {</span>
+<span class="fc" id="L41">        this.carroRepository = carroRepository;</span>
+<span class="fc" id="L42">        this.logService = logService;</span>
+<span class="fc" id="L43">        this.fotografiaService = fotografiaService;</span>
+<span class="fc" id="L44">    }</span>
+
+    // ============================
+    // CADASTRO
+    // ============================
+
+    @Transactional
+    public Carro save(Carro carro, MultipartFile arquivo) {
+
+<span class="fc" id="L53">        validarCarro(carro);</span>
+
+<span class="pc bpc" id="L55" title="1 of 4 branches missed.">        if (arquivo == null || arquivo.isEmpty()) {</span>
+<span class="nc" id="L56">            erroValidacao(&quot;A fotografia do veiculo e obrigatoria.&quot;);</span>
+        }
+
+<span class="fc" id="L59">        carro.setId(null);</span>
+<span class="fc" id="L60">        carro.setAtivo(true);</span>
+
+<span class="fc" id="L62">        String fotografia = fotografiaService.salvar(arquivo);</span>
+
+<span class="fc" id="L64">        TransactionSynchronizationManager.registerSynchronization(</span>
+<span class="fc" id="L65">                new TransactionSynchronization() {</span>
+
+                    @Override
+                    public void afterCompletion(int status) {
+
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                        if (status == STATUS_ROLLED_BACK) {</span>
+<span class="fc" id="L71">                            excluirFotografiaComSeguranca(fotografia);</span>
+                        }
+<span class="fc" id="L73">                    }</span>
+                }
+        );
+
+<span class="fc" id="L77">        carro.setFotografia(fotografia);</span>
+
+<span class="fc" id="L79">        Carro carroSalvo = carroRepository.save(carro);</span>
+
+<span class="fc" id="L81">        logService.info(</span>
+                &quot;CADASTRO&quot;,
+                &quot;CARRO&quot;,
+<span class="fc" id="L84">                carroSalvo.getId(),</span>
+                &quot;SUCESSO&quot;,
+<span class="fc" id="L86">                resumo(carroSalvo)</span>
+        );
+
+<span class="fc" id="L89">        return carroSalvo;</span>
+    }
+
+
+    // ============================
+    // CONSULTA POR ID
+    // ============================
+
+    public Optional&lt;Carro&gt; findById(Long id) {
+
+<span class="fc" id="L99">        validarId(id);</span>
+
+<span class="fc" id="L101">        Optional&lt;Carro&gt; carro =</span>
+<span class="fc" id="L102">                carroRepository.findByIdAndAtivoTrue(id);</span>
+
+<span class="fc bfc" id="L104" title="All 2 branches covered.">        if (carro.isPresent()) {</span>
+
+<span class="fc" id="L106">            logService.info(</span>
+                    &quot;CONSULTA&quot;,
+                    &quot;CARRO&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+<span class="fc" id="L111">                    resumo(carro.get())</span>
+            );
+
+        } else {
+
+<span class="fc" id="L116">            logService.warn(</span>
+                    &quot;CONSULTA&quot;,
+                    &quot;CARRO&quot;,
+                    id,
+                    &quot;ERRO&quot;,
+                    &quot;CARRO NAO ENCONTRADO&quot;
+            );
+        }
+
+<span class="fc" id="L125">        return carro;</span>
+    }
+
+    // ============================
+    // LISTAGEM
+    // ============================
+
+    public List&lt;Carro&gt; findAll() {
+
+<span class="fc" id="L134">        List&lt;Carro&gt; carros =</span>
+<span class="fc" id="L135">                carroRepository.findAllByAtivoTrue();</span>
+
+<span class="fc" id="L137">        logService.info(</span>
+                &quot;LISTAGEM&quot;,
+                &quot;CARROS&quot;,
+                null,
+                &quot;SUCESSO&quot;,
+<span class="fc" id="L142">                &quot;QUANTIDADE: &quot; + carros.size()</span>
+        );
+
+<span class="fc" id="L145">        return carros;</span>
+    }
+
+    // ============================
+    // CONSULTA POR MODELO
+    // ============================
+
+    public Optional&lt;Carro&gt; findByModelo(String modelo) {
+
+<span class="nc" id="L154">        validarModelo(modelo);</span>
+
+<span class="nc" id="L156">        Optional&lt;Carro&gt; carro =</span>
+                carroRepository
+<span class="nc" id="L158">                        .findFirstByModeloIgnoreCaseAndAtivoTrue(</span>
+<span class="nc" id="L159">                                modelo.trim()</span>
+                        );
+
+<span class="nc bnc" id="L162" title="All 2 branches missed.">        if (carro.isPresent()) {</span>
+
+<span class="nc" id="L164">            logService.info(</span>
+                    &quot;CONSULTA&quot;,
+                    &quot;CARRO&quot;,
+<span class="nc" id="L167">                    carro.get().getId(),</span>
+                    &quot;SUCESSO&quot;,
+<span class="nc" id="L169">                    resumo(carro.get())</span>
+            );
+
+        } else {
+
+<span class="nc" id="L174">            logService.warn(</span>
+                    &quot;CONSULTA&quot;,
+                    &quot;CARRO&quot;,
+                    null,
+                    &quot;ERRO&quot;,
+                    &quot;CARRO NAO ENCONTRADO | MODELO: &quot;
+                            + modelo
+            );
+        }
+
+<span class="nc" id="L184">        return carro;</span>
+    }
+
+    // ============================
+    // CONSULTA POR SITUACAO
+    // ============================
+
+    public List&lt;Carro&gt; findBySituacao(
+            SituacaoVeiculo situacao
+    ) {
+
+<span class="fc" id="L195">        List&lt;Carro&gt; carros = carroRepository</span>
+<span class="fc" id="L196">                .findAllBySituacaoAndAtivoTrue(situacao);</span>
+
+<span class="fc" id="L198">        logService.info(</span>
+                &quot;LISTAGEM&quot;,
+                &quot;CARROS&quot;,
+                null,
+                &quot;SUCESSO&quot;,
+                &quot;SITUACAO: &quot; + situacao
+<span class="fc" id="L204">                        + &quot; | QUANTIDADE: &quot; + carros.size()</span>
+        );
+
+<span class="fc" id="L207">        return carros;</span>
+    }
+
+
+    // ============================
+    // FILTROS DINAMICOS
+    // ============================
+
+    @Transactional(readOnly = true)
+    public List&lt;Carro&gt; filtrar(
+            String marca,
+            String modelo,
+            Integer anoFabricacao,
+            Integer anoModelo,
+            String cor,
+            Integer quilometragemMaxima,
+            Combustivel combustivel,
+            Transmissao transmissao,
+            BigDecimal precoMinimo,
+            BigDecimal precoMaximo,
+            SituacaoVeiculo situacao
+    ) {
+
+<span class="fc bfc" id="L230" title="All 2 branches covered.">        if (precoMinimo != null</span>
+<span class="pc bpc" id="L231" title="1 of 2 branches missed.">                &amp;&amp; precoMinimo.signum() &lt; 0) {</span>
+
+<span class="nc" id="L233">            erroValidacao(</span>
+                    &quot;O preco minimo nao pode ser negativo.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L238" title="All 2 branches covered.">        if (precoMaximo != null</span>
+<span class="pc bpc" id="L239" title="1 of 2 branches missed.">                &amp;&amp; precoMaximo.signum() &lt; 0) {</span>
+
+<span class="nc" id="L241">            erroValidacao(</span>
+                    &quot;O preco maximo nao pode ser negativo.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L246" title="1 of 4 branches missed.">        if (precoMinimo != null</span>
+                &amp;&amp; precoMaximo != null
+<span class="pc bpc" id="L248" title="1 of 2 branches missed.">                &amp;&amp; precoMinimo.compareTo(precoMaximo) &gt; 0) {</span>
+
+<span class="nc" id="L250">            erroValidacao(</span>
+                    &quot;O preco minimo nao pode ser maior &quot;
+                            + &quot;que o preco maximo.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L256" title="All 2 branches covered.">        if (quilometragemMaxima != null</span>
+<span class="pc bpc" id="L257" title="1 of 2 branches missed.">                &amp;&amp; quilometragemMaxima &lt; 0) {</span>
+
+<span class="nc" id="L259">            erroValidacao(</span>
+                    &quot;A quilometragem maxima nao pode &quot;
+                            + &quot;ser negativa.&quot;
+            );
+        }
+
+<span class="fc" id="L265">        int anoAtual = LocalDate.now().getYear();</span>
+
+<span class="pc bpc" id="L267" title="1 of 2 branches missed.">        if (anoFabricacao != null</span>
+<span class="nc bnc" id="L268" title="All 2 branches missed.">                &amp;&amp; (anoFabricacao &lt; 1886</span>
+<span class="nc bnc" id="L269" title="All 2 branches missed.">                || anoFabricacao &gt; anoAtual)) {</span>
+
+<span class="nc" id="L271">            erroValidacao(</span>
+                    &quot;Ano de fabricacao invalido.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L276" title="1 of 2 branches missed.">        if (anoModelo != null</span>
+<span class="nc bnc" id="L277" title="All 2 branches missed.">                &amp;&amp; (anoModelo &lt; 1886</span>
+<span class="nc bnc" id="L278" title="All 2 branches missed.">                || anoModelo &gt; anoAtual + 1)) {</span>
+
+<span class="nc" id="L280">            erroValidacao(</span>
+                    &quot;Ano do modelo invalido.&quot;
+            );
+        }
+
+<span class="fc" id="L285">        List&lt;Carro&gt; carros = carroRepository.findAll(</span>
+<span class="fc" id="L286">                CarroSpecification.filtrar(</span>
+                        marca,
+                        modelo,
+                        anoFabricacao,
+                        anoModelo,
+                        cor,
+                        quilometragemMaxima,
+                        combustivel,
+                        transmissao,
+                        precoMinimo,
+                        precoMaximo,
+                        situacao
+                )
+        );
+
+<span class="fc" id="L301">        logService.info(</span>
+                &quot;FILTRAGEM&quot;,
+                &quot;CARROS&quot;,
+                null,
+                &quot;SUCESSO&quot;,
+<span class="fc" id="L306">                &quot;QUANTIDADE: &quot; + carros.size()</span>
+        );
+
+<span class="fc" id="L309">        return carros;</span>
+    }
+
+    // ============================
+    // ATUALIZACAO
+    // ============================
+
+    @Transactional
+    public Carro update(Carro dados) {
+
+<span class="fc" id="L319">        validarId(dados.getId());</span>
+
+<span class="fc" id="L321">        Carro carro = localizarCarroPorIdParaAlteracao(dados.getId());</span>
+
+<span class="fc" id="L323">        validarCarro(dados);</span>
+
+<span class="fc" id="L325">        String dadosAnteriores = resumo(carro);</span>
+
+<span class="fc" id="L327">        carro.setMarca(dados.getMarca());</span>
+<span class="fc" id="L328">        carro.setModelo(dados.getModelo());</span>
+<span class="fc" id="L329">        carro.setAnoFabricacao(dados.getAnoFabricacao());</span>
+<span class="fc" id="L330">        carro.setAnoModelo(dados.getAnoModelo());</span>
+<span class="fc" id="L331">        carro.setCor(dados.getCor());</span>
+<span class="fc" id="L332">        carro.setQuilometragem(dados.getQuilometragem());</span>
+<span class="fc" id="L333">        carro.setCombustivel(dados.getCombustivel());</span>
+<span class="fc" id="L334">        carro.setTransmissao(dados.getTransmissao());</span>
+<span class="fc" id="L335">        carro.setPreco(dados.getPreco());</span>
+<span class="fc" id="L336">        carro.setDescricao(dados.getDescricao());</span>
+<span class="fc" id="L337">        carro.setSituacao(dados.getSituacao());</span>
+
+<span class="fc" id="L339">        Carro carroAtualizado =</span>
+<span class="fc" id="L340">                carroRepository.save(carro);</span>
+
+<span class="fc" id="L342">        logService.info(</span>
+                &quot;ATUALIZACAO&quot;,
+                &quot;CARRO&quot;,
+<span class="fc" id="L345">                carroAtualizado.getId(),</span>
+                &quot;SUCESSO&quot;,
+                &quot;ANTES: &quot; + dadosAnteriores
+                        + &quot; | DEPOIS: &quot;
+<span class="fc" id="L349">                        + resumo(carroAtualizado)</span>
+        );
+
+<span class="fc" id="L352">        return carroAtualizado;</span>
+    }
+
+    // ============================
+    // EXCLUSAO LOGICA
+    // ============================
+
+    @Transactional
+    public void deleteById(Long id) {
+
+<span class="fc" id="L362">        validarId(id);</span>
+
+<span class="fc" id="L364">        Carro carro = localizarCarroPorIdParaAlteracao(id);</span>
+
+<span class="fc" id="L366">        carro.setAtivo(false);</span>
+
+<span class="fc" id="L368">        carroRepository.save(carro);</span>
+
+<span class="fc" id="L370">        logService.info(</span>
+                &quot;EXCLUSAO&quot;,
+                &quot;CARRO&quot;,
+                id,
+                &quot;SUCESSO&quot;,
+<span class="fc" id="L375">                &quot;EXCLUSAO LOGICA | &quot; + resumo(carro)</span>
+        );
+<span class="fc" id="L377">    }</span>
+
+    // ============================
+    // METODOS LEGADOS
+    // ============================
+
+    public Carro saveFromLegacy(
+            String modelo,
+            double preco
+    ) {
+
+<span class="nc" id="L388">        throw new CarroException(</span>
+                &quot;Cadastro simplificado desativado. &quot;
+                        + &quot;Informe todos os dados obrigatorios &quot;
+                        + &quot;do veiculo.&quot;
+        );
+    }
+
+    @Transactional
+    public Carro updateByModelo(
+            String modelo,
+            double preco
+    ) {
+
+<span class="nc" id="L401">        Carro carro = localizarCarroPorModelo(modelo);</span>
+
+<span class="nc bnc" id="L403" title="All 2 branches missed.">        if (!Double.isFinite(preco)) {</span>
+<span class="nc" id="L404">            throw new CarroException(&quot;Preco invalido.&quot;);</span>
+        }
+
+<span class="nc" id="L407">        BigDecimal novoPreco =</span>
+<span class="nc" id="L408">                BigDecimal.valueOf(preco);</span>
+
+<span class="nc" id="L410">        validarPreco(novoPreco);</span>
+
+<span class="nc" id="L412">        BigDecimal precoAnterior = carro.getPreco();</span>
+
+<span class="nc" id="L414">        carro.setPreco(novoPreco);</span>
+
+<span class="nc" id="L416">        Carro carroAtualizado =</span>
+<span class="nc" id="L417">                carroRepository.save(carro);</span>
+
+<span class="nc" id="L419">        logService.info(</span>
+                &quot;ATUALIZACAO&quot;,
+                &quot;CARRO&quot;,
+<span class="nc" id="L422">                carroAtualizado.getId(),</span>
+                &quot;SUCESSO&quot;,
+<span class="nc" id="L424">                &quot;MODELO: &quot; + carroAtualizado.getModelo()</span>
+                        + &quot; | PRECO ANTERIOR: &quot;
+                        + precoAnterior
+                        + &quot; | PRECO NOVO: &quot;
+                        + novoPreco
+        );
+
+<span class="nc" id="L431">        return carroAtualizado;</span>
+    }
+
+    @Transactional
+    public Carro deleteByModelo(String modelo) {
+
+<span class="nc" id="L437">        Carro carro = localizarCarroPorModelo(modelo);</span>
+
+<span class="nc" id="L439">        deleteById(carro.getId());</span>
+
+<span class="nc" id="L441">        return carro;</span>
+    }
+
+    // ============================
+    // METODOS AUXILIARES
+    // ============================
+
+    private Carro localizarCarroPorId(Long id) {
+
+<span class="fc" id="L450">        return carroRepository.findByIdAndAtivoTrue(id)</span>
+<span class="fc" id="L451">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L452">                        new VeiculoNaoEncontradoException(</span>
+                                &quot;Veiculo nao encontrado com ID: &quot; + id
+                        )
+                );
+    }
+
+    private Carro localizarCarroPorIdParaAlteracao(Long id) {
+
+<span class="fc" id="L460">        return carroRepository</span>
+<span class="fc" id="L461">                .findByIdAndAtivoTrueForUpdate(id)</span>
+<span class="fc" id="L462">                .orElseThrow(() -&gt;</span>
+<span class="fc" id="L463">                        new VeiculoNaoEncontradoException(</span>
+                                &quot;Veiculo nao encontrado com ID: &quot; + id
+                        )
+                );
+    }
+
+    private Carro localizarCarroPorModelo(String modelo) {
+
+<span class="nc" id="L471">        return carroRepository</span>
+<span class="nc" id="L472">                .findFirstByModeloIgnoreCaseAndAtivoTrue(modelo)</span>
+<span class="nc" id="L473">                .orElseThrow(() -&gt;</span>
+<span class="nc" id="L474">                        new VeiculoNaoEncontradoException(</span>
+                                &quot;Veiculo nao encontrado com modelo: &quot; + modelo
+                        )
+                );
+    }
+
+    // ============================
+    // VALIDACOES
+    // ============================
+
+    private void validarId(Long id) {
+
+<span class="pc bpc" id="L486" title="2 of 4 branches missed.">        if (id == null || id &lt;= 0) {</span>
+<span class="nc" id="L487">            erroValidacao(&quot;ID do carro invalido.&quot;);</span>
+        }
+<span class="fc" id="L489">    }</span>
+
+    private void validarModelo(String modelo) {
+
+<span class="fc" id="L493">        validarTexto(modelo, &quot;Modelo&quot;, 100);</span>
+<span class="fc" id="L494">    }</span>
+
+    private void validarPreco(BigDecimal preco) {
+
+<span class="pc bpc" id="L498" title="1 of 2 branches missed.">        if (preco == null</span>
+<span class="fc bfc" id="L499" title="All 2 branches covered.">                || preco.compareTo(BigDecimal.ZERO) &lt;= 0) {</span>
+
+<span class="nc" id="L501">            erroValidacao(</span>
+                    &quot;O preco deve ser maior que zero.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L506" title="1 of 2 branches missed.">        if (preco.compareTo(</span>
+                new BigDecimal(&quot;9999999999.99&quot;)) &gt; 0
+<span class="pc bpc" id="L508" title="1 of 2 branches missed.">                || preco.stripTrailingZeros().scale() &gt; 2) {</span>
+
+<span class="nc" id="L510">            erroValidacao(</span>
+                    &quot;Preco fora do limite permitido &quot;
+                            + &quot;ou com mais de duas casas decimais.&quot;
+            );
+        }
+<span class="fc" id="L515">    }</span>
+
+    private void validarCarro(Carro carro) {
+
+<span class="fc" id="L519">        validarTexto(carro.getMarca(), &quot;Marca&quot;, 100);</span>
+
+<span class="fc" id="L521">        validarModelo(carro.getModelo());</span>
+
+<span class="fc" id="L523">        validarTexto(carro.getCor(), &quot;Cor&quot;, 50);</span>
+
+<span class="fc" id="L525">        validarTexto(</span>
+<span class="fc" id="L526">                carro.getDescricao(),</span>
+                &quot;Descricao&quot;,
+                2000
+        );
+
+<span class="fc" id="L531">        validarPreco(carro.getPreco());</span>
+
+<span class="fc" id="L533">        int anoAtual = LocalDate.now().getYear();</span>
+
+<span class="pc bpc" id="L535" title="1 of 2 branches missed.">        if (carro.getAnoFabricacao() == null</span>
+<span class="pc bpc" id="L536" title="1 of 2 branches missed.">                || carro.getAnoFabricacao() &lt; 1886</span>
+<span class="fc bfc" id="L537" title="All 2 branches covered.">                || carro.getAnoFabricacao() &gt; anoAtual) {</span>
+
+<span class="nc" id="L539">            erroValidacao(</span>
+                    &quot;Ano de fabricacao invalido.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L544" title="1 of 2 branches missed.">        if (carro.getAnoModelo() == null</span>
+<span class="fc" id="L545">                || carro.getAnoModelo()</span>
+<span class="fc bfc" id="L546" title="All 2 branches covered.">                &lt; carro.getAnoFabricacao()</span>
+<span class="pc bpc" id="L547" title="1 of 2 branches missed.">                || carro.getAnoModelo() &gt; anoAtual + 1) {</span>
+
+<span class="nc" id="L549">            erroValidacao(</span>
+                    &quot;Ano do modelo invalido.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L554" title="1 of 2 branches missed.">        if (carro.getQuilometragem() == null</span>
+<span class="fc bfc" id="L555" title="All 2 branches covered.">                || carro.getQuilometragem() &lt; 0) {</span>
+
+<span class="nc" id="L557">            erroValidacao(</span>
+                    &quot;Quilometragem invalida.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L562" title="All 2 branches covered.">        if (carro.getCombustivel() == null) {</span>
+
+<span class="nc" id="L564">            erroValidacao(</span>
+                    &quot;Informe o tipo de combustivel.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L569" title="All 2 branches covered.">        if (carro.getTransmissao() == null) {</span>
+
+<span class="nc" id="L571">            erroValidacao(</span>
+                    &quot;Informe o tipo de transmissao.&quot;
+            );
+        }
+
+<span class="fc bfc" id="L576" title="All 2 branches covered.">        if (carro.getSituacao() == null) {</span>
+
+<span class="nc" id="L578">            erroValidacao(</span>
+                    &quot;Informe a situacao do veiculo.&quot;
+            );
+        }
+<span class="fc" id="L582">    }</span>
+
+    private void validarTexto(
+            String valor,
+            String campo,
+            int tamanhoMaximo
+    ) {
+
+<span class="fc bfc" id="L590" title="All 4 branches covered.">        if (valor == null || valor.isBlank()) {</span>
+
+<span class="nc" id="L592">            erroValidacao(</span>
+                    campo + &quot; nao pode estar vazio.&quot;
+            );
+        }
+
+<span class="pc bpc" id="L597" title="1 of 2 branches missed.">        if (valor.length() &gt; tamanhoMaximo) {</span>
+
+<span class="nc" id="L599">            erroValidacao(</span>
+                    campo + &quot; deve ter no maximo &quot;
+                            + tamanhoMaximo
+                            + &quot; caracteres.&quot;
+            );
+        }
+<span class="fc" id="L605">    }</span>
+
+    private void erroValidacao(String mensagem) {
+
+<span class="fc" id="L609">        logService.error(</span>
+                &quot;VALIDACAO&quot;,
+                &quot;CARRO&quot;,
+                null,
+                &quot;ERRO&quot;,
+                mensagem
+        );
+
+<span class="fc" id="L617">        throw new CarroException(mensagem);</span>
+    }
+
+    // ============================
+    // RESUMO PARA LOGS
+    // ============================
+
+    private String resumo(Carro carro) {
+
+<span class="fc" id="L626">        return &quot;MARCA: &quot; + carro.getMarca()</span>
+<span class="fc" id="L627">                + &quot; | MODELO: &quot; + carro.getModelo()</span>
+                + &quot; | ANO FABRICACAO: &quot;
+<span class="fc" id="L629">                + carro.getAnoFabricacao()</span>
+                + &quot; | ANO MODELO: &quot;
+<span class="fc" id="L631">                + carro.getAnoModelo()</span>
+<span class="fc" id="L632">                + &quot; | PRECO: &quot; + carro.getPreco()</span>
+<span class="fc" id="L633">                + &quot; | SITUACAO: &quot; + carro.getSituacao()</span>
+<span class="fc" id="L634">                + &quot; | ATIVO: &quot; + carro.isAtivo();</span>
+    }
+
+
+    // ============================
+    // UPLOAD DE FOTOGRAFIA
+    // ============================
+
+    @Transactional
+    public Carro salvarFotografia(
+            Long id,
+            MultipartFile arquivo
+    ) {
+
+<span class="fc" id="L648">        validarId(id);</span>
+
+<span class="fc" id="L650">        Carro carro = localizarCarroPorIdParaAlteracao(id);</span>
+
+<span class="fc" id="L652">        String fotografiaAnterior = carro.getFotografia();</span>
+
+<span class="fc" id="L654">        String novaFotografia = fotografiaService.salvar(arquivo);</span>
+
+<span class="fc" id="L656">        TransactionSynchronizationManager.registerSynchronization(</span>
+<span class="fc" id="L657">                new TransactionSynchronization() {</span>
+
+                    @Override
+                    public void afterCompletion(int status) {
+
+<span class="fc bfc" id="L662" title="All 2 branches covered.">                        if (status == STATUS_COMMITTED) {</span>
+
+                            // Remove a fotografia anterior
+                            // somente apos confirmar a transacao.
+<span class="fc" id="L666">                            excluirFotografiaComSeguranca(</span>
+                                    fotografiaAnterior
+                            );
+
+<span class="pc bpc" id="L670" title="1 of 2 branches missed.">                        } else if (status == STATUS_ROLLED_BACK) {</span>
+
+                            // Remove o novo arquivo caso
+                            // a transacao seja desfeita.
+<span class="fc" id="L674">                            excluirFotografiaComSeguranca(</span>
+                                    novaFotografia
+                            );
+                        }
+<span class="fc" id="L678">                    }</span>
+                }
+        );
+
+<span class="fc" id="L682">        carro.setFotografia(novaFotografia);</span>
+
+<span class="fc" id="L684">        Carro atualizado = carroRepository.save(carro);</span>
+
+<span class="fc" id="L686">        logService.info(</span>
+                &quot;UPLOAD_FOTOGRAFIA&quot;,
+                &quot;CARRO&quot;,
+                id,
+                &quot;SUCESSO&quot;,
+                &quot;Fotografia associada: &quot; + novaFotografia
+        );
+
+<span class="fc" id="L694">        return atualizado;</span>
+    }
+
+    private void excluirFotografiaComSeguranca(
+            String nomeArquivo
+    ) {
+
+        try {
+<span class="fc" id="L702">            fotografiaService.excluir(nomeArquivo);</span>
+
+<span class="nc" id="L704">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L706">            org.slf4j.LoggerFactory</span>
+<span class="nc" id="L707">                    .getLogger(CarroService.class)</span>
+<span class="nc" id="L708">                    .warn(</span>
+                            &quot;Nao foi possivel excluir a fotografia: {}&quot;,
+                            nomeArquivo,
+                            e
+                    );
+<span class="fc" id="L713">        }</span>
+<span class="fc" id="L714">    }</span>
+
+
+    // ============================
+    // RECUPERAR FOTOGRAFIA
+    // ============================
+
+    @Transactional(readOnly = true)
+    public Resource recuperarFotografia(Long id) {
+
+<span class="fc" id="L724">        validarId(id);</span>
+
+<span class="fc" id="L726">        Carro carro = localizarCarroPorId(id);</span>
+
+<span class="fc" id="L728">        String nomeArquivo = carro.getFotografia();</span>
+
+<span class="pc bpc" id="L730" title="1 of 4 branches missed.">        if (nomeArquivo == null || nomeArquivo.isBlank()) {</span>
+
+<span class="fc" id="L732">            throw new ResponseStatusException(</span>
+                    HttpStatus.NOT_FOUND,
+                    &quot;Este veiculo nao possui fotografia.&quot;
+            );
+        }
+
+<span class="fc" id="L738">        return fotografiaService.recuperar(nomeArquivo);</span>
+    }
+
+    public String identificarContentTypeFotografia(
+            String nomeArquivo
+    ) {
+<span class="fc" id="L744">        return fotografiaService.identificarContentType(</span>
+                nomeArquivo
+        );
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

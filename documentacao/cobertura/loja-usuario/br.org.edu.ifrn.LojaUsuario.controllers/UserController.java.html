@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="pt"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>UserController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loja-usuario</a> &gt; <a href="index.source.html" class="el_package">br.org.edu.ifrn.LojaUsuario.controllers</a> &gt; <span class="el_source">UserController.java</span></div><h1>UserController.java</h1><pre class="source lang-java linenums">package br.org.edu.ifrn.LojaUsuario.controllers;
+
+import br.org.edu.ifrn.LojaUsuario.dto.AtualizacaoUsuarioRequest;
+import br.org.edu.ifrn.LojaUsuario.dto.UsuarioResponse;
+import br.org.edu.ifrn.LojaUsuario.model.User;
+import br.org.edu.ifrn.LojaUsuario.services.UserService;
+import br.org.edu.ifrn.LojaUsuario.mensageria.UsuarioLogPublisher;
+
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping(&quot;/usuarios&quot;)
+public class UserController {
+
+    private final UserService service;
+    private final UsuarioLogPublisher logPublisher;
+
+    public UserController(
+            UserService service,
+<span class="fc" id="L28">            UsuarioLogPublisher logPublisher) {</span>
+
+<span class="fc" id="L30">        this.service = service;</span>
+<span class="fc" id="L31">        this.logPublisher = logPublisher;</span>
+<span class="fc" id="L32">    }</span>
+
+    private String getQuemFez() {
+
+        Authentication authentication =
+<span class="fc" id="L37">                SecurityContextHolder.getContext()</span>
+<span class="fc" id="L38">                        .getAuthentication();</span>
+
+<span class="pc bpc" id="L40" title="1 of 2 branches missed.">        if (authentication == null</span>
+<span class="pc bpc" id="L41" title="2 of 4 branches missed.">                || !authentication.isAuthenticated()</span>
+                || authentication instanceof AnonymousAuthenticationToken) {
+
+<span class="nc" id="L44">            return &quot;ANONIMO&quot;;</span>
+        }
+
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">        if (authentication instanceof JwtAuthenticationToken jwt) {</span>
+
+<span class="fc" id="L49">            String id = jwt.getToken().getSubject();</span>
+
+<span class="fc" id="L51">            String perfil = jwt.getToken()</span>
+<span class="fc" id="L52">                    .getClaimAsString(&quot;perfil&quot;);</span>
+
+<span class="fc" id="L54">            return perfil + &quot; #&quot; + id;</span>
+        }
+
+<span class="nc" id="L57">        return authentication.getName();</span>
+    }
+
+    private void registrarLog(
+            String acao,
+            Long id,
+            String resultado,
+            String detalhes) {
+
+<span class="fc" id="L66">        logPublisher.enviarLog(</span>
+<span class="fc" id="L67">                getQuemFez(),</span>
+                acao,
+                &quot;USUARIO&quot;,
+                id,
+                resultado,
+                detalhes
+        );
+<span class="fc" id="L74">    }</span>
+
+    @GetMapping
+    public ResponseEntity&lt;List&lt;UsuarioResponse&gt;&gt; listar() {
+
+        try {
+
+<span class="nc" id="L81">            List&lt;UsuarioResponse&gt; usuarios = service.listar()</span>
+<span class="nc" id="L82">                    .stream()</span>
+<span class="nc" id="L83">                    .map(UsuarioResponse::from)</span>
+<span class="nc" id="L84">                    .toList();</span>
+
+<span class="nc" id="L86">            registrarLog(</span>
+                    &quot;LISTAGEM&quot;,
+                    null,
+                    &quot;SUCESSO&quot;,
+<span class="nc" id="L90">                    &quot;QUANTIDADE: &quot; + usuarios.size()</span>
+            );
+
+<span class="nc" id="L93">            return ResponseEntity.ok(usuarios);</span>
+
+<span class="nc" id="L95">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L97">            registrarLog(</span>
+                    &quot;LISTAGEM&quot;,
+                    null,
+                    &quot;ERRO&quot;,
+                    &quot;Falha ao listar usuarios.&quot;
+            );
+
+<span class="nc" id="L104">            throw e;</span>
+        }
+    }
+
+    @GetMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;UsuarioResponse&gt; buscarPorId(
+            @PathVariable Long id) {
+
+        try {
+
+<span class="fc" id="L114">            var usuario = service.buscarPorId(id);</span>
+
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">            if (usuario.isEmpty()) {</span>
+
+<span class="nc" id="L118">                registrarLog(</span>
+                        &quot;CONSULTA&quot;,
+                        id,
+                        &quot;ERRO&quot;,
+                        &quot;Usuario nao encontrado.&quot;
+                );
+
+<span class="nc" id="L125">                return ResponseEntity.notFound().build();</span>
+            }
+
+<span class="fc" id="L128">            UsuarioResponse resposta =</span>
+<span class="fc" id="L129">                    UsuarioResponse.from(usuario.get());</span>
+
+<span class="fc" id="L131">            registrarLog(</span>
+                    &quot;CONSULTA&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+                    &quot;Usuario consultado.&quot;
+            );
+
+<span class="fc" id="L138">            return ResponseEntity.ok(resposta);</span>
+
+<span class="nc" id="L140">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L142">            registrarLog(</span>
+                    &quot;CONSULTA&quot;,
+                    id,
+                    &quot;ERRO&quot;,
+                    &quot;Falha ao consultar usuario.&quot;
+            );
+
+<span class="nc" id="L149">            throw e;</span>
+        }
+    }
+
+    @PutMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;UsuarioResponse&gt; atualizar(
+            @PathVariable Long id,
+            @Valid @RequestBody AtualizacaoUsuarioRequest dados) {
+
+        try {
+
+<span class="nc" id="L160">            User usuarioAtualizado = service.atualizar(id, dados);</span>
+
+<span class="nc bnc" id="L162" title="All 2 branches missed.">            if (usuarioAtualizado == null) {</span>
+
+<span class="nc" id="L164">                registrarLog(</span>
+                        &quot;ATUALIZACAO&quot;,
+                        id,
+                        &quot;ERRO&quot;,
+                        &quot;Usuario nao encontrado.&quot;
+                );
+
+<span class="nc" id="L171">                return ResponseEntity.notFound().build();</span>
+            }
+
+<span class="nc" id="L174">            UsuarioResponse resposta =</span>
+<span class="nc" id="L175">                    UsuarioResponse.from(usuarioAtualizado);</span>
+
+<span class="nc" id="L177">            registrarLog(</span>
+                    &quot;ATUALIZACAO&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+                    &quot;Dados do usuario atualizados.&quot;
+            );
+
+<span class="nc" id="L184">            return ResponseEntity.ok(resposta);</span>
+
+<span class="nc" id="L186">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L188">            registrarLog(</span>
+                    &quot;ATUALIZACAO&quot;,
+                    id,
+                    &quot;ERRO&quot;,
+                    &quot;Falha ao atualizar usuario.&quot;
+            );
+
+<span class="nc" id="L195">            throw e;</span>
+        }
+    }
+
+    @DeleteMapping(&quot;/{id}&quot;)
+    public ResponseEntity&lt;Void&gt; excluir(
+            @PathVariable Long id) {
+
+        try {
+
+<span class="nc bnc" id="L205" title="All 2 branches missed.">            if (!service.excluir(id)) {</span>
+
+<span class="nc" id="L207">                registrarLog(</span>
+                        &quot;EXCLUSAO&quot;,
+                        id,
+                        &quot;ERRO&quot;,
+                        &quot;Usuario nao encontrado.&quot;
+                );
+
+<span class="nc" id="L214">                return ResponseEntity.notFound().build();</span>
+            }
+
+<span class="nc" id="L217">            registrarLog(</span>
+                    &quot;EXCLUSAO&quot;,
+                    id,
+                    &quot;SUCESSO&quot;,
+                    &quot;Usuario excluido.&quot;
+            );
+
+<span class="nc" id="L224">            return ResponseEntity.noContent().build();</span>
+
+<span class="nc" id="L226">        } catch (RuntimeException e) {</span>
+
+<span class="nc" id="L228">            registrarLog(</span>
+                    &quot;EXCLUSAO&quot;,
+                    id,
+                    &quot;ERRO&quot;,
+                    &quot;Falha ao excluir usuario.&quot;
+            );
+
+<span class="nc" id="L235">            throw e;</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
