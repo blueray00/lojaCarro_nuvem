@@ -1,32 +1,144 @@
-# LojaCarro — implantação acadêmica
+# LojaCarro - Implantação acadêmica
 
-Catálogo de veículos, autenticação, administração de estoque, agendamento de test drive e auditoria assíncrona. Java 17, Spring Boot 3.5.7, React/Vite, MySQL e RabbitMQ.
+Sistema de catálogo de veículos, autenticação, administração de
+estoque, agendamento de test drive e auditoria assíncrona.
 
-Código: https://github.com/blueray00/lojaCarro_nuvem/tree/feature/trabalho-final e https://github.com/blueray00/Mensageria.
+## Tecnologias
 
-## Implantação
+- Java 17
+- Spring Boot 3.5.7
+- React e Vite
+- MySQL
+- RabbitMQ
+- JWT
 
-Pré-requisitos: Linux com Bash, Java 17, MySQL e RabbitMQ já disponíveis localmente. Portas 8080, 8081 e 8082 livres. Não altera serviços, usuários ou firewall do servidor. Execute `banco.sql` com uma conta autorizada, caso a base ainda não exista. O Hibernate cria/atualiza tabelas. A conta aluno precisa de permissões na base raynara e no vhost / do RabbitMQ.
+## Código-fonte
 
-Na raiz do pacote, configure no terminal (não grave segredos no Git):
+- https://github.com/blueray00/lojaCarro_nuvem/tree/feature/trabalho-final
+- https://github.com/blueray00/Mensageria
+
+## Pré-requisitos
+
+- Linux com Bash e Java 17.
+- MySQL em localhost:3306.
+- RabbitMQ em localhost:5672.
+- Portas 8080, 8081 e 8082 livres.
+- Permissões do usuário aluno no MySQL e RabbitMQ.
+
+## Configuração
+
+Os três serviços utilizam a base raynara e as credenciais
+fornecidas pelo professor.
+
+A configuração está em backend/config/application.properties.
+
+O Hibernate cria ou atualiza as tabelas automaticamente.
+Caso a criação automática da base não seja permitida,
+execute banco.sql com uma conta autorizada.
+
+## Inicialização na AWS
+
+Na raiz do pacote, em um terminal Linux, execute:
 
 ```bash
-read -rsp 'Senha MySQL: ' DB_PASSWORD; echo; export DB_PASSWORD
-read -rsp 'Senha RabbitMQ: ' RABBITMQ_PASSWORD; echo; export RABBITMQ_PASSWORD
-export ADMIN_EMAIL=admin@lojacarro.com
-read -rsp 'Senha inicial do admin: ' ADMIN_PASSWORD; echo; export ADMIN_PASSWORD
-export JWT_SECRET=$(openssl rand -base64 32)
-read -rp 'Origem do frontend (http://host:porta): ' CORS_ALLOWED_ORIGINS
-export CORS_ALLOWED_ORIGINS
 bash iniciar.sh
 ```
 
-Use as credenciais fornecidas pelo professor. Para a demonstração local foi usado admin@lojacarro.com; a senha inicial só é aplicada quando o administrador ainda não existe. Preserve a chave JWT entre reinícios em armazenamento seguro. `bash parar.sh` encerra apenas os processos registrados pelo script. Logs em logs/; fotografias em IMG/.
+Os serviços serão iniciados na seguinte ordem:
 
-Sirva a pasta frontend/ por meio do servidor HTTP já autorizado pelo professor, na raiz do site. O build preparado anteriormente aponta para http://18.231.139.24:8080/carro e http://18.231.139.24:8081; essas portas precisam estar acessíveis ao navegador. Se o IP ou as portas mudarem, recompile com VITE_API_CARROS_URL e VITE_API_USUARIOS_URL correspondentes. Não misture frontend HTTPS com APIs HTTP. A origem CORS deve corresponder exatamente à URL do frontend. Não há confirmação de URL publicada ou portas AWS disponíveis.
+1. Mensageria - porta 8082.
+2. LojaUsuario - porta 8081.
+3. LojaCarro - porta 8080.
 
-## Desenvolvimento e testes
+Para encerrar os serviços iniciados pelo script:
 
-Na raiz do repositório principal: `./mvnw clean verify` (Windows: `.\mvnw.cmd clean verify`). Na Mensageria, repita o comando. Em frontend/: `npm ci`, `npm test`, `npm run dev -- --port 4200`. Para desenvolvimento, configure as mesmas variáveis de ambiente dos serviços, com URLs locais e CORS http://localhost:4200. Relatórios JaCoCo em target/site/jacoco/ dos módulos instrumentados.
+```bash
+bash parar.sh
+```
 
-Consulte documentacao/ para arquitetura, DER, APIs e evidências de testes.
+Os logs ficam em logs/.
+As fotografias ficam em backend/IMG/.
+
+## Frontend
+
+A pasta frontend/ contém a aplicação compilada para produção.
+
+Sirva essa pasta na raiz do site utilizando o servidor HTTP
+autorizado pelo professor.
+
+O frontend identifica automaticamente o hostname do servidor.
+
+Servidor AWS informado: http://18.231.139.24
+
+APIs previstas:
+
+- http://18.231.139.24:8080/carro
+- http://18.231.139.24:8081
+
+As portas precisam estar acessíveis ao navegador.
+A origem do frontend deve estar autorizada na configuração CORS.
+Não misture frontend HTTPS com APIs HTTP.
+
+## Administrador
+
+E-mail: admin@lojacarro.com
+
+A senha inicial está no arquivo privado de configuração.
+A criação automática ocorre quando a conta ainda não existe.
+
+Não publique o arquivo privado de configuração no GitHub.
+Preserve a chave JWT entre reinicializações.
+
+## Testes automatizados
+
+- LojaCarro: 118 testes aprovados.
+- LojaUsuario: 23 testes aprovados.
+- Frontend: 5 testes aprovados.
+
+Total: 146 testes aprovados nesses três módulos.
+
+A Mensageria também passou pelo build e verificação.
+
+## Validação local
+
+Em 09/12/2026 foram validados:
+
+- Inicialização dos três JARs com perfil prod.
+- Configuração externa sem utilização da IDE.
+- Conexões com MySQL e RabbitMQ.
+- Autenticação JWT.
+- Integração com o frontend compilado.
+- Catálogo, administração e agendamentos.
+- Persistência dos registros de auditoria.
+
+A execução diretamente na AWS ainda não foi validada.
+
+## Documentação
+
+Consulte documentacao/ para arquitetura, DER, APIs,
+testes, cobertura e evidências de execução.
+
+## Desenvolvimento
+
+Backend:
+
+```bash
+./mvnw clean verify
+```
+
+Windows:
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+Frontend:
+
+```bash
+npm ci
+npm test
+npm run build
+```
+
+Configure as variáveis de ambiente correspondentes
+aos serviços locais durante o desenvolvimento.

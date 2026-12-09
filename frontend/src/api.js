@@ -1,6 +1,12 @@
-export const CARROS = import.meta.env.VITE_API_CARROS_URL || 'http://localhost:8080/carro';
+﻿const host = typeof window !== 'undefined'
+  ? window.location.hostname || 'localhost'
+  : 'localhost';
 
-export const USUARIOS = import.meta.env.VITE_API_USUARIOS_URL || 'http://localhost:8081';
+export const CARROS = import.meta.env.VITE_API_CARROS_URL
+  || `http://${host}:8080/carro`;
+
+export const USUARIOS = import.meta.env.VITE_API_USUARIOS_URL
+  || `http://${host}:8081`;
 
 export async function api(url, { token, body, ...options } = {}) {
   const headers = new Headers(options.headers);
@@ -22,7 +28,7 @@ export async function api(url, { token, body, ...options } = {}) {
     throw new Error([
       data.erro || (
         r.status === 401
-          ? 'Sessão inválida ou expirada. Entre novamente.'
+          ? 'Sess\u00e3o inv\u00e1lida ou expirada. Entre novamente.'
           : r.status === 403
             ? 'Acesso negado.'
             : `Erro HTTP ${r.status}`
