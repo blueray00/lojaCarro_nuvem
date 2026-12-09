@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.MessageBuilder;
 import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +30,8 @@ public class VendaLogPublisher {
             LoggerFactory.getLogger(VendaLogPublisher.class);
 
     private final RabbitTemplate rabbitTemplate;
+    @Value("${app.rabbitmq.fila:sistema.logs}")
+    private String fila = "sistema.logs";
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public VendaLogPublisher(RabbitTemplate rabbitTemplate) {
@@ -80,7 +83,7 @@ public class VendaLogPublisher {
 
             rabbitTemplate.send(
                     "",
-                    "sistema.logs",
+                    fila,
                     MessageBuilder
                             .withBody(objectMapper.writeValueAsBytes(log))
                             .setContentType("application/json")

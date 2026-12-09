@@ -40,3 +40,5 @@ data/
 
 # Arquivos locais de coleta e diagnostico
 /coleta-adm-completa.txt
+
+/IMG-producao/
