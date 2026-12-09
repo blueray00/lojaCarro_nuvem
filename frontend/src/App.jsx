@@ -545,11 +545,11 @@ export default function App() {
 
   return (
 
-      <div className="app">
+      <div className={`app ${pagina === 'inicio' ? 'landing' : 'interior'} ${admin ? 'staff' : ''}`}>
 
-        <header>
+        <div className="topline"><span>LOJA CARRO · EXPERIÊNCIA AUTOMOTIVA</span><span>Catálogo digital / Test drive</span></div><div className="masthead"><header>
 
-          <h1><span className="brand-mark">LC</span> LOJA<span className="brand-accent">CARRO</span></h1>
+          <h1><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M7 29l7-12h20l7 12v8h-5v-4H12v4H7z" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/><path d="M9 28h30M13 30h5m12 0h5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg></span> LOJA<span className="brand-accent">CARRO</span></h1>
 
           <span>
           {sessao
@@ -559,24 +559,24 @@ export default function App() {
 
         </header>
 
-        <nav>
+        <nav aria-label="Navegação principal">
 
-          <button onClick={() => navegar('inicio')}>
+          <button aria-current={pagina === 'inicio' ? 'page' : undefined} onClick={() => navegar('inicio')}>
             Início
           </button>
 
-          <button onClick={abrirCatalogo}>
+          <button aria-current={pagina === 'catalogo' ? 'page' : undefined} onClick={abrirCatalogo}>
             Catálogo
           </button>
 
           {admin && (
-              <button onClick={abrirAdmin}>
+              <button aria-current={pagina === 'admin' ? 'page' : undefined} onClick={abrirAdmin}>
                 Administração
               </button>
           )}
 
           {sessao && (
-              <button onClick={() => navegar('agendamentos')}>
+              <button aria-current={pagina === 'agendamentos' ? 'page' : undefined} onClick={() => navegar('agendamentos')}>
                 {admin ? 'Agendamentos' : 'Meus agendamentos'}
               </button>
           )}
@@ -587,17 +587,17 @@ export default function App() {
               </button>
           ) : (
               <>
-                <button onClick={() => navegar('login')}>
+                <button aria-current={pagina === 'login' ? 'page' : undefined} onClick={() => navegar('login')}>
                   Entrar
                 </button>
 
-                <button onClick={() => navegar('cadastro')}>
+                <button aria-current={pagina === 'cadastro' ? 'page' : undefined} onClick={() => navegar('cadastro')}>
                   Cadastrar
                 </button>
               </>
           )}
 
-        </nav>
+        </nav></div>
 
         <main className={`page-${pagina}`}>
 
@@ -620,32 +620,9 @@ export default function App() {
           {pagina === 'inicio' && (
 
               <>
-                  <section className="hero">
-                      <div className="hero-copy">
-                          <span className="eyebrow">
-                              LOJA CARRO / SEMINOVOS
-                          </span>
-
-                          <h2>
-                              Seu próximo carro.<br />
-                              Seu próximo destino.
-                          </h2>
-
-                          <p>
-                              Explore nosso estoque, compare veículos
-                              e agende sua visita em poucos cliques.
-                          </p>
-
-                          <button onClick={abrirCatalogo}>
-                              Ver veículos <span aria-hidden="true">→</span>
-                          </button>
-                      </div>
-                  </section>
-                <div className="benefits">
-                  <article><span>01 / EXPLORE</span><h3>Encontre seu veículo</h3><p>Filtre por marca, modelo, ano e faixa de preço.</p></article>
-                  <article><span>02 / CONHEÇA</span><h3>Confira os detalhes</h3><p>Veja as informações e fotografias do estoque.</p></article>
-                  <article><span>03 / VISITE</span><h3>Agende sua visita</h3><p>Escolha um horário disponível diretamente pelo site.</p></article>
-                </div>
+<section className="midhero"><div><small>LOJACARRO / EXPERIÊNCIA AUTOMOTIVA</small><h2>O mundo<br/>é seu.</h2><p>Descubra seu próximo veículo e sinta a diferença ao volante.</p><button onClick={abrirCatalogo}>Ver veículos ↗</button></div><figure><img src="/banner-porsche.jpg" alt="Porsche azul em uma estrada entre montanhas"/><figcaption>Imagem ilustrativa</figcaption></figure></section>
+<section className="midstory"><div><small>01 / A ESCOLHA</small><h2>Mais que um carro.<br/><em>Um novo caminho.</em></h2><p>Explore nosso estoque, compare características e encontre o veículo que acompanha seu estilo de vida.</p><button onClick={abrirCatalogo}>Explorar catálogo ↗</button></div><img src="/banner-porsche.jpg" alt="Fotografia automotiva" loading="lazy"/></section>
+<section className="midvisit"><div><small>02 / AO VOLANTE</small><h2>A melhor decisão começa dirigindo.</h2><p>Reserve seu test drive diretamente pela plataforma.</p><button onClick={abrirCatalogo}>Escolher veículo ↗</button></div><div className="midsteps"><div><small>01</small><h3>Descubra</h3><p>Explore modelos, preços e especificações.</p></div><div><small>02</small><h3>Reserve</h3><p>Entre na sua conta e escolha um horário disponível.</p></div><div><small>03</small><h3>Experimente</h3><p>Acompanhe sua reserva nos agendamentos.</p></div></div></section>
               </>
           )}
 
@@ -653,7 +630,7 @@ export default function App() {
 
           {['login', 'cadastro'].includes(pagina) && (
 
-              <section>
+              <section className="auth-layout"><div className="auth-art"><span className="eyebrow">LOJA CARRO / SUA CONTA</span><h2>O caminho é seu.</h2><p>Uma experiência digital para encontrar seu próximo veículo.</p></div><div className="auth-content"><span className="eyebrow">ACESSO À PLATAFORMA</span>
 
                 <h2>
                   {pagina === 'login'
@@ -715,7 +692,7 @@ export default function App() {
                   </button>
 
                 </form>
-
+                <p className="auth-switch">{pagina === 'login' ? 'Ainda não tem conta?' : 'Já possui uma conta?'} <button className="text-button" onClick={() => navegar(pagina === 'login' ? 'cadastro' : 'login')}>{pagina === 'login' ? 'Criar conta' : 'Acessar conta'}</button></p></div>
               </section>
 
           )}
@@ -776,6 +753,7 @@ export default function App() {
 
                 </form>
 
+                <div className="results-heading"><strong>{carros.filter(c => c.situacao === 'DISPONIVEL').length} veículos disponíveis</strong><button className="text-button" disabled={ocupado} onClick={() => { setFiltros({marca:'',modelo:'',precoMinimo:'',precoMaximo:'',anoModelo:''}); executar(() => listar()); }}>Limpar filtros</button></div>
                 <div className="grade">
 
                   {carros
@@ -801,10 +779,7 @@ export default function App() {
                               {dinheiro(c.preco)}
                             </strong>
 
-                            <p>
-                              {c.anoModelo} · {c.quilometragem} km
-                              · {c.combustivel}
-                            </p>
+                            <div className="vehicle-specs"><span><small>ANO</small>{c.anoModelo}</span><span><small>KM</small>{Number(c.quilometragem).toLocaleString('pt-BR')}</span><span><small>CÂMBIO</small>{c.transmissao === 'AUTOMATICA' ? 'Automático' : c.transmissao}</span></div><p className="fuel">Combustível · {c.combustivel}</p>
 
                             <button onClick={() => ver(c)}>
                               Detalhes <span aria-hidden="true">→</span>
@@ -821,7 +796,7 @@ export default function App() {
                         c => c.situacao === 'DISPONIVEL'
                     ) && (
 
-                        <p>Nenhum veículo disponível.</p>
+                        <div className="empty-state"><h3>Nenhum veículo disponível.</h3><p>Tente alterar os filtros para encontrar outras opções.</p></div>
 
                     )}
 
@@ -833,14 +808,12 @@ export default function App() {
 
           {pagina === 'detalhe' && detalhe && (
 
-              <section>
-
+              <section className="detail-layout"><div className="detail-media"><span className="eyebrow">CATÁLOGO / DETALHES</span>
                 <Foto
                     key={detalhe.fotografia}
                     carro={detalhe}
                     token={token}
-                />
-
+                /></div><div className="detail-content"><span className="stock-status">{detalhe.situacao}</span>
                 <h2>
                   {detalhe.marca} {detalhe.modelo}
                 </h2>
@@ -879,8 +852,7 @@ export default function App() {
 
                 <button onClick={abrirCatalogo}>
                   Voltar
-                </button>
-
+                </button></div>
               </section>
 
           )}
@@ -893,9 +865,7 @@ export default function App() {
 
                 <div className="page-heading"><span className="eyebrow">GESTÃO / ESTOQUE</span><h2>Painel administrativo</h2><p>Gerencie os veículos e acompanhe a disponibilidade.</p></div><div className="metrics">{[["Veículos",carros.length],["Disponíveis",carros.filter(c=>c.situacao==='DISPONIVEL').length],["Reservados",carros.filter(c=>c.situacao==='RESERVADO').length],["Vendidos",carros.filter(c=>c.situacao==='VENDIDO').length]].map(([label,n])=><div key={label}><span>{label}</span><strong>{n}</strong></div>)}</div>
 
-                <button onClick={novo}>
-                  Cadastrar veículo
-                </button>
+                <div className="inventory-heading"><div><span className="eyebrow">INVENTÁRIO</span><h3>Veículos cadastrados</h3></div><button onClick={novo}>Cadastrar veículo</button></div>
 
                 <div className="grade">
 
@@ -909,7 +879,7 @@ export default function App() {
                             token={token}
                         />
 
-                        <div className="card-body"><span className="stock-status">{c.situacao}</span>
+                        <div className="card-body"><span className={`stock-status ${c.situacao.toLowerCase()}`}>{c.situacao}</span>
                         <h3>
                           {c.marca} {c.modelo}
                         </h3>
@@ -946,8 +916,7 @@ export default function App() {
 
           {pagina === 'form' && admin && (
 
-              <section>
-
+              <section><span className="eyebrow">GESTÃO / DADOS DO VEÍCULO</span>
                 <h2>
                   {editando
                       ? 'Editar veículo'
@@ -1074,7 +1043,7 @@ export default function App() {
 
           )}
         </main>
-        <footer><strong>LOJA CARRO</strong><span>Catálogo digital · Agendamento de visitas</span></footer>
+<footer className="midfooter"><div><small>EXPERIÊNCIA AUTOMOTIVA DIGITAL</small><h2>O próximo destino é seu.</h2><button onClick={abrirCatalogo}>Explorar veículos ↗</button></div><div className="midfootnav"><strong>LOJACARRO.</strong><button onClick={() => navegar('inicio')}>Página inicial</button><button onClick={abrirCatalogo}>Catálogo</button>{sessao ? <button onClick={() => navegar('agendamentos')}>Agendamentos</button> : <button onClick={() => navegar('login')}>Minha conta</button>}</div></footer>
 
       </div>
   );

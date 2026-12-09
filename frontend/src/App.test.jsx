@@ -23,6 +23,7 @@ import App from './App';
 import Agendamentos from './Agendamentos';
 
 import { api, CARROS } from './api';
+import { within } from '@testing-library/dom';
 
 vi.mock('./api', () => ({
     api: vi.fn(),
@@ -65,7 +66,11 @@ describe('Loja Carro - Frontend', () => {
         render(<App />);
 
         fireEvent.click(
-            screen.getByRole('button', {
+            within(
+                screen.getByRole('navigation', {
+                    name: 'Navegação principal'
+                })
+            ).getByRole('button', {
                 name: /^catálogo$/i
             })
         );
@@ -190,7 +195,11 @@ describe('Loja Carro - Frontend', () => {
         render(<App />);
 
         fireEvent.click(
-            screen.getByRole('button', {
+            within(
+                screen.getByRole('navigation', {
+                    name: 'Navegação principal'
+                })
+            ).getByRole('button', {
                 name: /^catálogo$/i
             })
         );
